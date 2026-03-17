@@ -23,11 +23,10 @@ service cloud.firestore {
       
       allow update: if isSignedIn() && (
         resource.data.ownerId == request.auth.uid || 
-        // Allow joining by adding self to members map
+        // Allow joining by adding self to members map if access code matches
         (
           request.resource.data.members[request.auth.uid] == true && 
-          request.resource.data.accessCode == resource.data.accessCode &&
-          request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'updatedAt'])
+          request.resource.data.accessCode == resource.data.accessCode
         )
       );
       
@@ -35,10 +34,7 @@ service cloud.firestore {
 
       match /batteries/{batteryId} {
         allow get, list, create, update: if isPitMember(pitId);
-        allow delete: if isPitMember(pitId) && (
-          resource.data.creatorId == request.auth.uid || 
-          get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid
-        );
+        allow delete: if isPitMember(pitId);
 
         match /history/{historyId} {
           allow get, list, create, update: if isPitMember(pitId);

@@ -48,24 +48,31 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
 
   // Memoize references
   const pitRef = useMemoFirebase(() => doc(db, "pits", pitId), [db, pitId]);
-  const { data: pit, isLoading: isPitLoading, error: pitError } = useDoc(pitRef);
+  const { data: pit, isLoading: isPitLoading } = useDoc(pitRef);
 
-  // Guard: If pit doc is loaded and user isn't a member, redirect
+  // Guard: Determine if user is a member
+  const isMember = useMemo(() => {
+    if (!pit || !user) return false;
+    return pit.ownerId === user.uid || (pit.members && pit.members[user.uid] === true);
+  }, [pit, user]);
+
+  // Effect to redirect if definitely not a member after loading
   useEffect(() => {
     if (!isPitLoading && user && pit) {
-      const isMember = pit.ownerId === user.uid || (pit.members && pit.members[user.uid]);
       if (!isMember) {
         toast({ variant: "destructive", title: "Access Denied", description: "You are not a member of this pit." });
         router.push('/');
       }
     }
-  }, [pit, isPitLoading, user, router, toast]);
+  }, [pit, isPitLoading, user, router, toast, isMember]);
 
-  const batteriesQuery = useMemoFirebase(() => 
-    query(collection(db, "pits", pitId, "batteries"), orderBy("label", "asc")), 
-    [db, pitId]
-  );
-  const { data: batteries, isLoading } = useCollection(batteriesQuery);
+  // Only run the batteries query if the user is verified as a member
+  const batteriesQuery = useMemoFirebase(() => {
+    if (!isMember) return null;
+    return query(collection(db, "pits", pitId, "batteries"), orderBy("label", "asc"));
+  }, [db, pitId, isMember]);
+  
+  const { data: batteries, isLoading: isBatteriesLoading } = useCollection(batteriesQuery);
 
   const filteredBatteries = useMemo(() => {
     if (!batteries) return [];
@@ -277,10 +284,12 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
               </DialogContent>
             </Dialog>
           </div>
-          <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{filteredBatteries.length} Results</span>
+          <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
+            {isBatteriesLoading ? "..." : filteredBatteries.length} Results
+          </span>
         </div>
 
-        {isLoading ? (
+        {isBatteriesLoading ? (
           <div className="flex flex-col items-center justify-center py-24 gap-4 text-muted-foreground">
             <Loader2 className="w-10 h-10 animate-spin text-primary" />
             <p className="text-[10px] font-black uppercase tracking-widest">Syncing Pits...</p>
@@ -290,7 +299,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             {filteredBatteries.map(battery => (
               <BatteryCard key={battery.id} battery={battery} pitId={pitId} />
             ))}
-            {filteredBatteries.length === 0 && (
+            {filteredBatteries.length === 0 && !isBatteriesLoading && (
               <div className="flex flex-col items-center justify-center py-24 text-center gap-6 border-2 border-dashed border-white/5 rounded-[2.5rem]">
                 <div className="p-6 bg-white/5 rounded-full">
                   <Plus className="w-12 h-12 text-white/10" />
