@@ -9,29 +9,30 @@ service cloud.firestore {
 
     function isPitMember(pitId) {
       let pit = get(/databases/$(database)/documents/pits/$(pitId)).data;
-      return isSignedIn() && (pit.ownerId == request.auth.uid || pit.members[request.auth.uid] == true);
-    }
-
-    function isMember(membersMap) {
-      return isSignedIn() && (membersMap[request.auth.uid] == true);
+      return isSignedIn() && (pit.ownerId == request.auth.uid || (pit.members != null && pit.members[request.auth.uid] == true));
     }
 
     match /pits/{pitId} {
-      allow get, list: if isPitMember(pitId);
+      // Anyone signed in can read/list pits to find their team by access code
+      allow get, list: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid || 
+        // Allow joining by adding self to members map if they have the right accessCode
+        (request.resource.data.members[request.auth.uid] == true && 
+         request.resource.data.accessCode == resource.data.accessCode &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt']))
+      );
+      allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
       match /batteries/{batteryId} {
-        allow get, list: if isPitMember(pitId);
-        allow create: if isPitMember(pitId);
-        allow update: if isPitMember(pitId);
-        // Only the creator of the battery entry can delete it
-        allow delete: if isPitMember(pitId) && resource.data.creatorId == request.auth.uid;
+        allow get, list, create, update: if isPitMember(pitId);
+        // Only the creator or pit owner can delete battery entries
+        allow delete: if isPitMember(pitId) && (resource.data.creatorId == request.auth.uid || get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid);
 
         match /history/{historyId} {
-          allow get, list: if isPitMember(pitId);
-          allow create, update: if isPitMember(pitId);
-          allow delete: if isPitMember(pitId) && get(/databases/$(database)/documents/pits/$(pitId)/batteries/$(batteryId)).data.creatorId == request.auth.uid;
+          allow get, list, create, update: if isPitMember(pitId);
+          allow delete: if isPitMember(pitId) && (get(/databases/$(database)/documents/pits/$(pitId)/batteries/$(batteryId)).data.creatorId == request.auth.uid || get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid);
         }
       }
     }

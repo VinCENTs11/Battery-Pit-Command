@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInAnonymously } from "firebase/auth";
-import { collection, query, where, getDocs, doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { Loader2, Plus, LogIn, Battery as BatteryIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -27,7 +28,7 @@ export default function EntryPage() {
   }, [user, isUserLoading, auth]);
 
   async function handleJoin() {
-    if (!accessCode.trim()) return;
+    if (!accessCode.trim() || !user) return;
     setLoading(true);
     try {
       const q = query(collection(db, "pits"), where("accessCode", "==", accessCode.trim().toUpperCase()));
@@ -36,11 +37,23 @@ export default function EntryPage() {
       if (snap.empty) {
         toast({ variant: "destructive", title: "Pit Not Found", description: "Check your access code and try again." });
       } else {
-        const pitId = snap.docs[0].id;
+        const pitDoc = snap.docs[0];
+        const pitId = pitDoc.id;
+        const pitData = pitDoc.data();
+        
+        // Add user to members if not already there to grant Firestore permissions
+        if (!pitData.members || !pitData.members[user.uid]) {
+          await updateDoc(doc(db, "pits", pitId), {
+            [`members.${user.uid}`]: true,
+            updatedAt: serverTimestamp()
+          });
+        }
+        
         router.push(`/pit/${pitId}`);
       }
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "Could not join pit." });
+      console.error("Join error:", err);
+      toast({ variant: "destructive", title: "Error", description: "Could not join pit server." });
     } finally {
       setLoading(false);
     }
