@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useMemo } from "react";
-import { useCollection, useDoc, useMemoFirebase } from "@/firebase";
+import { useCollection, useDoc, useMemoFirebase, useFirestore } from "@/firebase";
 import { collection, doc, query, orderBy } from "firebase/firestore";
 import { BatteryCard } from "@/components/battery-card";
 import { RecommendationView } from "@/components/recommendation-view";
@@ -13,14 +13,16 @@ import { useToast } from "@/hooks/use-toast";
 export default function PitDashboard({ params }: { params: Promise<{ pitId: string }> }) {
   const { pitId } = use(params);
   const { toast } = useToast();
+  const db = useFirestore();
 
-  const pitRef = useMemoFirebase(() => doc(collection(doc(collection(undefined as any, "pits"), pitId), "unused"), "unused"), [pitId]); // Placeholder logic to trigger useMemoFirebase safely
-  // Correction: Properly get pit doc and batteries subcollection
-  const memoPitRef = useMemoFirebase(() => doc(doc(collection(undefined as any, "pits"), "placeholder").parent, "pits", pitId), [pitId]);
-  
-  // Real implementation
-  const { data: pit } = useDoc(useMemoFirebase(() => doc(collection(undefined as any, "pits").parent!, "pits", pitId), [pitId]));
-  const batteriesQuery = useMemoFirebase(() => query(collection(doc(collection(undefined as any, "pits").parent!, "pits", pitId), "batteries"), orderBy("label", "asc")), [pitId]);
+  // Memoize the document and collection references correctly using the firestore instance
+  const pitRef = useMemoFirebase(() => doc(db, "pits", pitId), [db, pitId]);
+  const { data: pit } = useDoc(pitRef);
+
+  const batteriesQuery = useMemoFirebase(() => 
+    query(collection(db, "pits", pitId, "batteries"), orderBy("label", "asc")), 
+    [db, pitId]
+  );
   const { data: batteries, isLoading } = useCollection(batteriesQuery);
 
   const stats = useMemo(() => {
