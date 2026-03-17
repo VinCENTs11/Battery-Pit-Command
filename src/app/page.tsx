@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -10,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInAnonymously } from "firebase/auth";
 import { collection, query, where, getDocs, doc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import { Loader2, Plus, LogIn } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 
@@ -164,6 +163,12 @@ export default function EntryPage() {
           Initialize New Pit
         </Button>
       </div>
+
+      <footer className="mt-12 text-center">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40">
+          Vincent Sanchez Team 3512 Electrical Sub team - Battery Pit Command
+        </p>
+      </footer>
     </div>
   );
 }

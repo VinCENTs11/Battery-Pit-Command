@@ -1,9 +1,8 @@
-
 "use client";
 
 import { use, useMemo, useState, useEffect } from "react";
 import { useCollection, useDoc, useMemoFirebase, useFirestore, useUser } from "@/firebase";
-import { collection, doc, query, orderBy, setDoc, updateDoc } from "firebase/firestore";
+import { collection, doc, query, setDoc, updateDoc } from "firebase/firestore";
 import { BatteryCard } from "@/components/battery-card";
 import { QrCode, Settings, Loader2, Share2, Plus, Search, Sword, LayoutGrid, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -189,7 +188,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
         <div className="flex justify-between items-start">
           <div className="space-y-1">
             <h1 className="text-4xl font-black font-headline tracking-tighter text-white">
-              SPARTATRONIKS 3512
+              R C U L | SPARTATRONIKS 3512
             </h1>
             <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
               <span className="text-destructive font-black text-2xl tracking-widest">{pit?.accessCode || "..."}</span>
@@ -394,6 +393,12 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             )}
           </div>
         )}
+
+        <footer className="mt-20 mb-10 text-center opacity-30">
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white">
+            Vincent Sanchez Team 3512 Electrical Sub team - Battery Pit Command
+          </p>
+        </footer>
       </main>
 
       {!matchMode && (
