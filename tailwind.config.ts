@@ -65,6 +65,12 @@ export default {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))',
         },
+        status: {
+          ready: 'hsl(var(--status-ready))',
+          charging: 'hsl(var(--status-charging))',
+          used: 'hsl(var(--status-used))',
+          cooling: 'hsl(var(--status-cooling))',
+        }
       },
       borderRadius: {
         lg: 'var(--radius)',
