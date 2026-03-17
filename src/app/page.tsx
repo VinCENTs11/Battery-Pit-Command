@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInAnonymously } from "firebase/auth";
-import { collection, query, where, getDocs, doc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { Loader2, Plus, LogIn, Battery as BatteryIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -28,32 +28,44 @@ export default function EntryPage() {
   }, [user, isUserLoading, auth]);
 
   async function handleJoin() {
-    if (!accessCode.trim() || !user) return;
+    const cleanedCode = accessCode.trim().toUpperCase();
+    if (!cleanedCode || !user) return;
     setLoading(true);
     try {
-      const q = query(collection(db, "pits"), where("accessCode", "==", accessCode.trim().toUpperCase()));
+      const q = query(collection(db, "pits"), where("accessCode", "==", cleanedCode));
       const snap = await getDocs(q);
       
       if (snap.empty) {
-        toast({ variant: "destructive", title: "Pit Not Found", description: "Check your access code and try again." });
+        toast({ 
+          variant: "destructive", 
+          title: "Pit Not Found", 
+          description: "Check your access code and try again." 
+        });
       } else {
         const pitDoc = snap.docs[0];
         const pitId = pitDoc.id;
         const pitData = pitDoc.data();
         
-        // Add user to members if not already there to grant Firestore permissions
+        // Ensure user is in the members map to satisfy subcollection rules
         if (!pitData.members || !pitData.members[user.uid]) {
           await updateDoc(doc(db, "pits", pitId), {
             [`members.${user.uid}`]: true,
-            updatedAt: serverTimestamp()
+            updatedAt: serverTimestamp(),
+            // Explicitly include accessCode to satisfy security rule equality check
+            accessCode: pitData.accessCode 
           });
         }
         
+        toast({ title: "Connected", description: "Joining pit server..." });
         router.push(`/pit/${pitId}`);
       }
     } catch (err) {
       console.error("Join error:", err);
-      toast({ variant: "destructive", title: "Error", description: "Could not join pit server." });
+      toast({ 
+        variant: "destructive", 
+        title: "Access Denied", 
+        description: "Could not join this pit. Please verify the code." 
+      });
     } finally {
       setLoading(false);
     }
@@ -79,7 +91,12 @@ export default function EntryPage() {
       toast({ title: "Pit Created", description: `Your access code is: ${generatedCode}` });
       router.push(`/pit/${pitId}`);
     } catch (err) {
-      toast({ variant: "destructive", title: "Creation Failed", description: "Please try again." });
+      console.error("Creation error:", err);
+      toast({ 
+        variant: "destructive", 
+        title: "Creation Failed", 
+        description: "Please try again." 
+      });
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,7 @@
+
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useMemo, useState, useEffect } from "react";
 import { useCollection, useDoc, useMemoFirebase, useFirestore, useUser } from "@/firebase";
 import { collection, doc, query, orderBy, setDoc } from "firebase/firestore";
 import { BatteryCard } from "@/components/battery-card";
@@ -8,6 +9,7 @@ import { RecommendationView } from "@/components/recommendation-view";
 import { QrCode, Settings, Loader2, Share2, Plus, Search, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
@@ -30,6 +32,7 @@ import {
 
 export default function PitDashboard({ params }: { params: Promise<{ pitId: string }> }) {
   const { pitId } = use(params);
+  const router = useRouter();
   const { toast } = useToast();
   const db = useFirestore();
   const { user } = useUser();
@@ -45,7 +48,18 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
 
   // Memoize references
   const pitRef = useMemoFirebase(() => doc(db, "pits", pitId), [db, pitId]);
-  const { data: pit } = useDoc(pitRef);
+  const { data: pit, isLoading: isPitLoading, error: pitError } = useDoc(pitRef);
+
+  // Guard: If pit doc is loaded and user isn't a member, redirect
+  useEffect(() => {
+    if (!isPitLoading && user && pit) {
+      const isMember = pit.ownerId === user.uid || (pit.members && pit.members[user.uid]);
+      if (!isMember) {
+        toast({ variant: "destructive", title: "Access Denied", description: "You are not a member of this pit." });
+        router.push('/');
+      }
+    }
+  }, [pit, isPitLoading, user, router, toast]);
 
   const batteriesQuery = useMemoFirebase(() => 
     query(collection(db, "pits", pitId, "batteries"), orderBy("label", "asc")), 
@@ -62,7 +76,6 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
       return matchesSearch && matchesStatus;
     });
 
-    // Sort Logic
     result.sort((a, b) => {
       switch (sortOrder) {
         case "LABEL_ASC": return (a.label || "").localeCompare(b.label || "");
@@ -97,7 +110,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
   };
 
   async function handleAddBattery() {
-    if (!newBatteryLabel.trim() || !user) return;
+    if (!newBatteryLabel.trim() || !user || !pit) return;
     setIsAdding(true);
     try {
       const batteryId = newBatteryLabel.trim().toUpperCase().replace(/\s+/g, '-');
@@ -116,7 +129,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
         lastFullAt: new Date().toISOString(),
         qrCodePayload: batteryId,
         creatorId: user.uid,
-        pitMembers: pit?.members || { [pit?.ownerId || ""]: true }
+        updatedAt: new Date().toISOString()
       });
 
       toast({ title: "Battery Added", description: `${newBatteryLabel} is now in your pit.` });
@@ -128,6 +141,12 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
       setIsAdding(false);
     }
   }
+
+  if (isPitLoading) return (
+    <div className="h-screen flex items-center justify-center">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+    </div>
+  );
 
   return (
     <div className="flex flex-col min-h-screen pb-20 bg-background">
@@ -210,7 +229,6 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
         <RecommendationView batteries={batteries || []} pitId={pitId} />
       </section>
 
-      {/* Search and Filters */}
       <section className="px-6 mb-8 space-y-4">
         <div className="relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />

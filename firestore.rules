@@ -8,31 +8,41 @@ service cloud.firestore {
     }
 
     function isPitMember(pitId) {
-      let pit = get(/databases/$(database)/documents/pits/$(pitId)).data;
-      return isSignedIn() && (pit.ownerId == request.auth.uid || (pit.members != null && pit.members[request.auth.uid] == true));
+      let pitPath = /databases/$(database)/documents/pits/$(pitId);
+      return isSignedIn() && exists(pitPath) && (
+        get(pitPath).data.ownerId == request.auth.uid || 
+        (get(pitPath).data.members != null && get(pitPath).data.members[request.auth.uid] == true)
+      );
     }
 
     match /pits/{pitId} {
-      // Anyone signed in can read/list pits to find their team by access code
-      allow get, list: if isSignedIn();
+      // Anyone signed in can read pits to find their team by access code
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
       allow create: if isSignedIn();
+      
       allow update: if isSignedIn() && (
         resource.data.ownerId == request.auth.uid || 
-        // Allow joining by adding self to members map if they have the right accessCode
-        (request.resource.data.members[request.auth.uid] == true && 
-         request.resource.data.accessCode == resource.data.accessCode &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedAt']))
+        // Allow joining by adding self to members map
+        (
+          request.resource.data.members[request.auth.uid] == true && 
+          request.resource.data.accessCode == resource.data.accessCode &&
+          request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'updatedAt'])
+        )
       );
+      
       allow delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
       match /batteries/{batteryId} {
         allow get, list, create, update: if isPitMember(pitId);
-        // Only the creator or pit owner can delete battery entries
-        allow delete: if isPitMember(pitId) && (resource.data.creatorId == request.auth.uid || get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid);
+        allow delete: if isPitMember(pitId) && (
+          resource.data.creatorId == request.auth.uid || 
+          get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid
+        );
 
         match /history/{historyId} {
           allow get, list, create, update: if isPitMember(pitId);
-          allow delete: if isPitMember(pitId) && (get(/databases/$(database)/documents/pits/$(pitId)/batteries/$(batteryId)).data.creatorId == request.auth.uid || get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid);
+          allow delete: if isPitMember(pitId);
         }
       }
     }
