@@ -5,7 +5,6 @@ import { use, useMemo, useState, useEffect } from "react";
 import { useCollection, useDoc, useMemoFirebase, useFirestore, useUser } from "@/firebase";
 import { collection, doc, query, orderBy, setDoc, updateDoc } from "firebase/firestore";
 import { BatteryCard } from "@/components/battery-card";
-import { RecommendationView } from "@/components/recommendation-view";
 import { QrCode, Settings, Loader2, Share2, Plus, Search, Sword, LayoutGrid, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -195,9 +194,9 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
                 <span className="text-muted-foreground text-[10px] font-bold tracking-widest uppercase">
-                  SERVER CODE: <span className="text-primary font-black">{pit?.accessCode || "..."}</span>
+                  SERVER CODE: <span className="text-destructive font-black">{pit?.accessCode || "..."}</span>
                 </span>
-                <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-destructive transition-colors" />
               </div>
               <span className="text-[10px] font-black text-accent tracking-[0.4em] uppercase">READY CHARGING USED LOW</span>
             </div>
@@ -272,10 +271,6 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             </div>
           </section>
 
-          <section className="px-6 mb-10">
-            <RecommendationView batteries={batteries || []} pitId={pitId} />
-          </section>
-
           <section className="px-6 mb-8 space-y-4">
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
@@ -321,7 +316,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-black tracking-tight text-white/90 uppercase">
-              {matchMode ? "Match Selection" : "Active Inventory"}
+              Active Inventory
             </h2>
             <div className="flex items-center gap-2">
               <Button 
