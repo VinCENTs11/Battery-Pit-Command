@@ -188,7 +188,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
         <div className="flex justify-between items-start">
           <div className="space-y-1">
             <h1 className="text-4xl font-black font-headline tracking-tighter text-white">
-              R C U L | SPARTATRONIKS 3512
+              SPARTATRONIKS 3512
             </h1>
             <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
               <span className="text-destructive font-black text-2xl tracking-widest">{pit?.accessCode || "..."}</span>
