@@ -1,58 +1,99 @@
+
 "use client";
 
-import { use, useState, useEffect } from "react";
-import { doc, updateDoc, onSnapshot } from "firebase/firestore";
-import { useFirestore } from "@/firebase";
+import { use, useState, useEffect, useMemo } from "react";
+import { doc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, limit } from "firebase/firestore";
+import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/status-badge";
-import { ChevronLeft, Zap, Thermometer, Check, RefreshCw, AlertCircle, Loader2 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import type { Battery } from "@/ai/flows/recommend-best-battery";
+import { StatusBadge, type StatusType } from "@/components/status-badge";
+import { ChevronLeft, Zap, Check, RefreshCw, AlertCircle, Loader2, Save, History, Edit3, QrCode as QrIcon } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { QRCodeSVG } from "qrcode.react";
 
 export default function BatteryPage({ params }: { params: Promise<{ pitId: string, batteryId: string }> }) {
   const router = useRouter();
   const { pitId, batteryId } = use(params);
   const { toast } = useToast();
   const db = useFirestore();
-  const [battery, setBattery] = useState<Battery | null>(null);
+  const { user } = useUser();
+  
+  const [battery, setBattery] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-  const [editingReading, setEditingReading] = useState(false);
-  const [newResistance, setNewResistance] = useState("");
+  const [editing, setEditing] = useState(false);
+
+  // Form states for editing
+  const [editLabel, setEditLabel] = useState("");
+  const [editCharge, setEditCharge] = useState(100);
+  const [editResistance, setEditResistance] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [editMatch, setEditMatch] = useState("");
+
+  // History query
+  const historyQuery = useMemoFirebase(() => 
+    query(collection(db, "pits", pitId, "batteries", batteryId, "history"), orderBy("timestamp", "desc"), limit(20)),
+    [pitId, batteryId, db]
+  );
+  const { data: history } = useCollection(historyQuery);
 
   useEffect(() => {
     const batteryRef = doc(db, "pits", pitId, "batteries", batteryId);
     const unsub = onSnapshot(batteryRef, (snap) => {
       if (snap.exists()) {
-        setBattery({ ...snap.data() as Battery, id: snap.id });
-        setNewResistance(snap.data().internalResistance?.toString() || "");
+        const data = snap.data();
+        setBattery({ ...data, id: snap.id });
+        setEditLabel(data.label || "");
+        setEditCharge(data.chargePercentage || 0);
+        setEditResistance(data.internalResistance?.toString() || "");
+        setEditNotes(data.notes || "");
+        setEditMatch(data.lastUsedMatchNumber || "0");
       }
       setLoading(false);
     });
     return () => unsub();
   }, [db, pitId, batteryId]);
 
-  async function updateStatus(newStatus: 'READY' | 'CHARGING' | 'USED' | 'COOLING') {
+  const qrUrl = useMemo(() => {
+    if (typeof window === 'undefined') return "";
+    return `${window.location.origin}/pit/${pitId}/battery/${batteryId}`;
+  }, [pitId, batteryId]);
+
+  async function logHistory(status: string, charge: number, notes: string = "") {
+    try {
+      await addDoc(collection(db, "pits", pitId, "batteries", batteryId, "history"), {
+        status,
+        charge,
+        timestamp: new Date().toISOString(),
+        notes
+      });
+    } catch (e) {
+      console.error("History logging failed", e);
+    }
+  }
+
+  async function updateStatus(newStatus: StatusType) {
     if (!battery) return;
     setUpdating(true);
     try {
-      const data: any = { status: newStatus, lastStatusChangeAt: new Date().toISOString() };
+      const data: any = { 
+        status: newStatus, 
+        lastStatusChangeAt: new Date().toISOString() 
+      };
       
-      if (newStatus === 'USED') {
-        data.lastUsedMatchNumber = (parseInt(battery.lastUsedMatchNumber?.toString() || "0") + 1).toString();
-        data.chargePercentage = Math.max(0, battery.chargePercentage - 40);
-      } else if (newStatus === 'READY') {
+      if (newStatus === 'READY') {
         data.chargePercentage = 100;
-      } else if (newStatus === 'COOLING') {
-        data.coolingStartTime = new Date().toISOString();
+        data.lastFullAt = new Date().toISOString();
       }
 
       const batteryRef = doc(db, "pits", pitId, "batteries", batteryId);
       await updateDoc(batteryRef, data);
-      toast({ title: "Status Updated", description: `${battery.label || batteryId} is now ${newStatus}` });
+      await logHistory(newStatus, data.chargePercentage || battery.chargePercentage);
+      
+      toast({ title: "Status Updated", description: `${battery.label} is now ${newStatus}` });
     } catch (err) {
       toast({ variant: "destructive", title: "Update Failed" });
     } finally {
@@ -60,19 +101,33 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
     }
   }
 
-  async function saveReading() {
+  async function handleSave() {
     if (!battery) return;
     setUpdating(true);
     try {
+      const chargeVal = Math.min(130, Math.max(0, editCharge));
       const batteryRef = doc(db, "pits", pitId, "batteries", batteryId);
-      await updateDoc(batteryRef, {
-        internalResistance: parseFloat(newResistance) || battery.internalResistance,
+      
+      const updateData: any = {
+        label: editLabel,
+        chargePercentage: chargeVal,
+        internalResistance: parseFloat(editResistance) || 0,
+        notes: editNotes,
+        lastUsedMatchNumber: editMatch,
         lastReadingAt: new Date().toISOString()
-      });
-      setEditingReading(false);
-      toast({ title: "Reading Updated" });
+      };
+
+      if (chargeVal >= 100 && battery.chargePercentage < 100) {
+        updateData.lastFullAt = new Date().toISOString();
+      }
+
+      await updateDoc(batteryRef, updateData);
+      await logHistory(battery.status, chargeVal, "Manual parameters update");
+      
+      setEditing(false);
+      toast({ title: "Battery Updated" });
     } catch (err) {
-      toast({ variant: "destructive", title: "Failed to save reading" });
+      toast({ variant: "destructive", title: "Save Failed" });
     } finally {
       setUpdating(false);
     }
@@ -93,116 +148,160 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
   );
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <header className="p-6 flex items-center justify-between">
+    <div className="flex flex-col min-h-screen bg-background">
+      <header className="p-6 flex items-center justify-between sticky top-0 bg-background/80 backdrop-blur-md z-10">
         <Button variant="ghost" size="icon" onClick={() => router.back()}>
           <ChevronLeft className="w-7 h-7" />
         </Button>
-        <h1 className="text-2xl font-black text-white">{battery.label || batteryId}</h1>
-        <div className="w-10" />
+        <h1 className="text-2xl font-black text-white">{battery.label}</h1>
+        <Button 
+          variant="ghost" 
+          size="icon" 
+          onClick={() => setEditing(!editing)}
+          className={editing ? "text-primary" : "text-white/60"}
+        >
+          <Edit3 className="w-6 h-6" />
+        </Button>
       </header>
 
-      <main className="px-6 pb-20 space-y-6">
-        <Card className="bg-card/50 overflow-hidden border-none shadow-xl">
-          <CardContent className="p-8 flex flex-col items-center text-center gap-6">
-            <div className={`p-6 rounded-full bg-white/5 border-4 transition-colors ${
-              battery.status === 'READY' ? 'border-status-ready shadow-[0_0_20px_rgba(34,197,94,0.3)]' : 
-              battery.status === 'CHARGING' ? 'border-status-charging shadow-[0_0_20px_rgba(234,179,8,0.3)]' : 
-              battery.status === 'USED' ? 'border-status-used shadow-[0_0_20px_rgba(239,68,68,0.3)]' : 'border-status-cooling shadow-[0_0_20px_rgba(59,130,246,0.3)]'
-            }`}>
-              <Zap className={`w-12 h-12 ${
-                 battery.status === 'READY' ? 'text-status-ready' : 
-                 battery.status === 'CHARGING' ? 'text-status-charging' : 
-                 battery.status === 'USED' ? 'text-status-used' : 'text-status-cooling'
-              }`} />
-            </div>
-            <div className="space-y-2">
-              <StatusBadge status={battery.status as any} className="text-sm px-4 py-1" />
-              <div className="text-5xl font-black">{battery.chargePercentage}%</div>
-            </div>
-            
-            <div className="grid grid-cols-2 w-full gap-4 pt-4 border-t border-white/5">
-              <div className="flex flex-col items-center">
-                <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Resistance</span>
-                <span className="text-lg font-bold text-accent">{battery.internalResistance} mΩ</span>
+      <main className="px-6 pb-24 space-y-8 max-w-2xl mx-auto w-full">
+        {/* Main Dashboard Info */}
+        <Card className="bg-card/30 border-none shadow-2xl backdrop-blur-xl">
+          <CardContent className="p-8 space-y-8">
+            <div className="flex flex-col items-center text-center gap-4">
+              <div className={`p-8 rounded-[2.5rem] bg-white/5 border-2 transition-all ${
+                battery.status === 'READY' ? 'border-status-ready shadow-[0_0_40px_rgba(34,197,94,0.15)]' : 
+                battery.status === 'CHARGING' ? 'border-status-charging shadow-[0_0_40px_rgba(234,179,8,0.15)]' : 
+                battery.status === 'USED' ? 'border-status-used shadow-[0_0_40px_rgba(239,68,68,0.15)]' : 'border-red-900 shadow-[0_0_40px_rgba(153,27,27,0.15)]'
+              }`}>
+                <Zap className={`w-16 h-16 ${
+                   battery.status === 'READY' ? 'text-status-ready' : 
+                   battery.status === 'CHARGING' ? 'text-status-charging' : 
+                   battery.status === 'USED' ? 'text-status-used' : 'text-red-500'
+                }`} />
               </div>
-              <div className="flex flex-col items-center">
-                <span className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Match</span>
-                <span className="text-lg font-bold text-white">{battery.lastUsedMatchNumber || "0"}</span>
+              <div className="space-y-2">
+                <StatusBadge status={battery.status as any} className="text-sm px-6 py-1.5" />
+                <div className="text-7xl font-black tracking-tighter">{battery.chargePercentage}%</div>
+                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">
+                  Last Full: {battery.lastFullAt ? new Date(battery.lastFullAt).toLocaleString() : 'Never'}
+                </p>
               </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-8 py-6 border-y border-white/5">
+              <div className="space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Internal Resistance</span>
+                <div className="text-2xl font-bold text-accent">{battery.internalResistance} mΩ</div>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Match Tracking</span>
+                <div className="text-2xl font-bold text-white">#{battery.lastUsedMatchNumber || "0"}</div>
+              </div>
+            </div>
+
+            {battery.notes && !editing && (
+              <div className="bg-white/5 p-4 rounded-2xl italic text-sm text-white/70 border border-white/5">
+                "{battery.notes}"
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-2 gap-4">
-          <Button 
-            disabled={updating}
-            onClick={() => updateStatus('READY')}
-            className="h-24 flex-col gap-2 bg-status-ready hover:bg-status-ready/90 active:scale-95 transition-transform"
-          >
-            <Check className="w-6 h-6" />
-            <span className="font-bold uppercase text-[10px] tracking-widest">Mark Ready</span>
-          </Button>
-          
-          <Button 
-            disabled={updating}
-            onClick={() => updateStatus('CHARGING')}
-            className="h-24 flex-col gap-2 bg-status-charging text-black hover:bg-status-charging/90 active:scale-95 transition-transform"
-          >
-            <RefreshCw className="w-6 h-6" />
-            <span className="font-bold uppercase text-[10px] tracking-widest">Start Charge</span>
-          </Button>
+        {editing ? (
+          <Card className="bg-white/5 border-primary/20 shadow-xl">
+            <CardHeader>
+              <CardTitle className="text-sm font-black uppercase tracking-widest">Edit Battery Dashboard</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-muted-foreground">Label</label>
+                <Input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} className="bg-background" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-muted-foreground">Charge % (Max 130)</label>
+                  <Input type="number" value={editCharge} onChange={(e) => setEditCharge(parseInt(e.target.value) || 0)} className="bg-background" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-muted-foreground">Resistance (mΩ)</label>
+                  <Input type="number" step="0.01" value={editResistance} onChange={(e) => setEditResistance(e.target.value)} className="bg-background" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-muted-foreground">Match #</label>
+                <Input value={editMatch} onChange={(e) => setEditMatch(e.target.value)} className="bg-background" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase text-muted-foreground">Additional Notes</label>
+                <Textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="bg-background min-h-[100px]" />
+              </div>
+              <Button onClick={handleSave} className="w-full bg-primary font-black uppercase tracking-widest h-12">
+                <Save className="mr-2" /> Save Dashboard
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-2 gap-4">
+            <Button disabled={updating} onClick={() => updateStatus('READY')} className="h-28 flex-col gap-2 bg-status-ready hover:bg-status-ready/90 active:scale-95 transition-all rounded-3xl">
+              <Check className="w-8 h-8" />
+              <span className="font-black uppercase text-[10px] tracking-widest">Ready</span>
+            </Button>
+            <Button disabled={updating} onClick={() => updateStatus('CHARGING')} className="h-28 flex-col gap-2 bg-status-charging text-black hover:bg-status-charging/90 active:scale-95 transition-all rounded-3xl">
+              <RefreshCw className="w-8 h-8" />
+              <span className="font-black uppercase text-[10px] tracking-widest">Charge</span>
+            </Button>
+            <Button disabled={updating} onClick={() => updateStatus('USED')} className="h-28 flex-col gap-2 bg-status-used hover:bg-status-used/90 active:scale-95 transition-all rounded-3xl">
+              <Zap className="w-8 h-8" />
+              <span className="font-black uppercase text-[10px] tracking-widest">Used</span>
+            </Button>
+            <Button disabled={updating} onClick={() => updateStatus('LOW')} className="h-28 flex-col gap-2 bg-red-900 hover:bg-red-800 active:scale-95 transition-all rounded-3xl">
+              <AlertCircle className="w-8 h-8" />
+              <span className="font-black uppercase text-[10px] tracking-widest">Low</span>
+            </Button>
+          </div>
+        )}
 
-          <Button 
-            disabled={updating}
-            onClick={() => updateStatus('USED')}
-            className="h-24 flex-col gap-2 bg-status-used hover:bg-status-used/90 active:scale-95 transition-transform"
-          >
-            <Zap className="w-6 h-6" />
-            <span className="font-bold uppercase text-[10px] tracking-widest">Mark Used</span>
-          </Button>
-
-          <Button 
-            disabled={updating}
-            onClick={() => updateStatus('COOLING')}
-            className="h-24 flex-col gap-2 bg-status-cooling hover:bg-status-cooling/90 active:scale-95 transition-transform"
-          >
-            <Thermometer className="w-6 h-6" />
-            <span className="font-bold uppercase text-[10px] tracking-widest">Cool Down</span>
-          </Button>
+        {/* History Section */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <History className="w-5 h-5 text-primary" />
+            <h2 className="text-xl font-black uppercase tracking-tight">Full History</h2>
+          </div>
+          <div className="space-y-3">
+            {history?.map((entry: any) => (
+              <div key={entry.id} className="p-6 bg-white/5 rounded-3xl border border-white/5 flex flex-col gap-2">
+                <div className="flex justify-between items-center">
+                  <div className="text-4xl font-black text-white">{entry.charge}%</div>
+                  <StatusBadge status={entry.status as any} className="px-4 py-1" />
+                </div>
+                <div className="flex justify-between items-center">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    {new Date(entry.timestamp).toLocaleString()}
+                  </p>
+                  {entry.notes && <span className="text-[10px] font-bold text-accent italic">Note attached</span>}
+                </div>
+                {entry.notes && <p className="text-sm text-white/50 border-t border-white/5 pt-2 mt-1">{entry.notes}</p>}
+              </div>
+            ))}
+            {(!history || history.length === 0) && (
+              <p className="text-center py-10 text-muted-foreground font-black text-[10px] uppercase tracking-widest">No history recorded</p>
+            )}
+          </div>
         </div>
 
-        <Card className="bg-white/5 border-none">
-          <CardContent className="p-4 flex flex-col gap-4">
-            <div className="flex justify-between items-center">
-              <h3 className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">Pit Records</h3>
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="text-accent text-xs font-bold"
-                onClick={() => setEditingReading(!editingReading)}
-              >
-                {editingReading ? 'Cancel' : 'Update Reading'}
-              </Button>
+        {/* QR Code Section */}
+        <Card className="bg-white/5 border-none rounded-[2rem] overflow-hidden">
+          <CardContent className="p-8 flex flex-col items-center text-center gap-6">
+            <div className="p-4 bg-white rounded-3xl">
+              <QRCodeSVG value={qrUrl} size={160} level="H" includeMargin={true} />
             </div>
-            
-            {editingReading ? (
-              <div className="flex gap-2">
-                <Input 
-                  type="number" 
-                  value={newResistance}
-                  onChange={(e) => setNewResistance(e.target.value)}
-                  placeholder="mΩ Resistance"
-                  className="bg-background"
-                />
-                <Button onClick={saveReading} className="bg-accent font-bold">Save</Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-xs text-white/40 font-medium">
-                <AlertCircle className="w-3 h-3" />
-                <span>Last updated: {battery.lastReadingAt ? new Date(battery.lastReadingAt).toLocaleString() : 'Never'}</span>
-              </div>
-            )}
+            <div className="space-y-1">
+              <h3 className="text-lg font-black uppercase tracking-tight">Battery QR Asset</h3>
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">
+                Identifier: <span className="text-primary font-bold">{batteryId}</span>
+              </p>
+            </div>
           </CardContent>
         </Card>
       </main>

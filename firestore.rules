@@ -1,92 +1,38 @@
-/**
- * Firestore Security Rules
- *
- * Core Philosophy:
- * This ruleset implements a collaborative robotics pit management system. It uses a 
- * Shared Access model where a "Pit" is the primary container for data. Security is 
- * centered around a "members" map and an "ownerId".
- *
- * Data Structure:
- * - /pits/{pitId}: Top-level documents representing a team or pit. 
- *   Contains management data and membership maps.
- * - /pits/{pitId}/batteries/{batteryId}: Sub-collection for battery tracking. 
- *   Access is inherited from the parent Pit's authorization state.
- *
- * Key Security Decisions:
- * - Authorization Independence: To optimize performance and ensure atomic security, 
- *   membership data from the Pit is denormalized onto individual Battery documents 
- *   (via the 'pitMembers' map).
- * - Shared Collaboration: All members of a pit have full read/write access to batteries, 
- *   allowing real-time status updates during competitions.
- * - Owner-Restricted Management: Only the creator (owner) of a Pit can modify the 
- *   Pit's metadata or delete the Pit entirely.
- *
- * Denormalization for Authorization:
- * - Battery documents include a 'pitMembers' map. This allows for fast O(1) membership 
- *   checks for battery reads and updates without needing to perform a get() call on 
- *   the parent Pit document.
- */
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
-
-    /** Checks if the request is from an authenticated user. */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /** Checks if the user is the documented owner of a resource. */
-    function isOwner(ownerId) {
-      return isSignedIn() && request.auth.uid == ownerId;
+    function isPitMember(pitId) {
+      let pit = get(/databases/$(database)/documents/pits/$(pitId)).data;
+      return isSignedIn() && (pit.ownerId == request.auth.uid || pit.members[request.auth.uid] == true);
     }
 
-    /** Checks if a document exists and the user is the owner. */
-    function isExistingOwner(ownerId) {
-      return resource != null && isOwner(ownerId);
-    }
-
-    /** Performs a lookup to see if the user is a member or owner of a Pit. Used primarily for 'list' operations. */
-    function canAccessPitData(pitId) {
-      return isSignedIn() && (get(/databases/$(database)/documents/pits/$(pitId)).data.ownerId == request.auth.uid || get(/databases/$(database)/documents/pits/$(pitId)).data.members[request.auth.uid] == true);
-    }
-
-    /** Checks membership using denormalized data on the current document. */
     function isMember(membersMap) {
-      return isSignedIn() && membersMap[request.auth.uid] == true;
+      return isSignedIn() && (membersMap[request.auth.uid] == true);
     }
 
-    // --- Collection Rules ---
-
-    /**
-     * @description Rules for the Pit collection. Owners have full control; members have read access.
-     * @path /pits/{pitId}
-     * @allow (create) if the user is signed in and sets themselves as the owner.
-     * @deny (update) if a non-owner attempts to modify pit metadata.
-     * @principle Enforces document ownership for management and uses membership maps for collaboration.
-     */
     match /pits/{pitId} {
-      allow get: if isSignedIn() && (resource.data.ownerId == request.auth.uid || resource.data.members[request.auth.uid] == true);
-      allow list: if canAccessPitData(pitId);
-      allow create: if isSignedIn() && request.resource.data.id == pitId && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.ownerId) && request.resource.data.ownerId == resource.data.ownerId;
-      allow delete: if isExistingOwner(resource.data.ownerId);
+      allow get, list: if isPitMember(pitId);
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
 
-      /**
-       * @description Rules for batteries within a pit. All pit members can manage battery statuses.
-       * @path /pits/{pitId}/batteries/{batteryId}
-       * @allow (update) if the user's UID is in the denormalized pitMembers map.
-       * @deny (create) if the battery is being linked to a different pitId than the path.
-       * @principle Uses denormalized membership maps for authorization independence and enforces relational integrity.
-       */
       match /batteries/{batteryId} {
-        allow get: if isMember(resource.data.pitMembers);
-        allow list: if canAccessPitData(pitId);
-        allow create: if isSignedIn() && request.resource.data.id == batteryId && request.resource.data.pitId == pitId && isMember(request.resource.data.pitMembers);
-        allow update: if resource != null && isMember(resource.data.pitMembers) && request.resource.data.id == resource.data.id && request.resource.data.pitId == resource.data.pitId;
-        allow delete: if resource != null && isMember(resource.data.pitMembers);
+        allow get, list: if isPitMember(pitId);
+        allow create: if isPitMember(pitId);
+        allow update: if isPitMember(pitId);
+        // Only the creator of the battery entry can delete it
+        allow delete: if isPitMember(pitId) && resource.data.creatorId == request.auth.uid;
+
+        match /history/{historyId} {
+          allow get, list: if isPitMember(pitId);
+          allow create, update: if isPitMember(pitId);
+          allow delete: if isPitMember(pitId) && get(/databases/$(database)/documents/pits/$(pitId)/batteries/$(batteryId)).data.creatorId == request.auth.uid;
+        }
       }
     }
   }

@@ -1,51 +1,57 @@
+
 "use client";
 
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { StatusBadge } from "./status-badge";
-import { Battery as BatteryIcon, Zap, Thermometer, Hash } from "lucide-react";
-import type { Battery } from "@/ai/flows/recommend-best-battery";
+import { Battery as BatteryIcon, Zap, Thermometer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function BatteryCard({ battery, pitId }: { battery: Battery, pitId: string }) {
-  const isLow = (battery.chargePercentage || 0) < 20;
+export function BatteryCard({ battery, pitId }: { battery: any, pitId: string }) {
+  const isLow = (battery.chargePercentage || 0) < 20 || battery.status === 'LOW';
 
   return (
     <Link href={`/pit/${pitId}/battery/${battery.id}`}>
       <Card className={cn(
-        "p-4 flex flex-col gap-3 relative overflow-hidden transition-all hover:ring-2 hover:ring-primary/50 cursor-pointer active:scale-[0.98] border-none shadow-md bg-card/60 backdrop-blur-sm",
+        "p-5 flex flex-col gap-4 relative overflow-hidden transition-all hover:scale-[1.02] cursor-pointer active:scale-[0.98] border-none shadow-xl bg-card/60 backdrop-blur-md rounded-[1.5rem]",
         battery.status === 'READY' && "border-l-4 border-l-status-ready",
         battery.status === 'CHARGING' && "border-l-4 border-l-status-charging",
         battery.status === 'USED' && "border-l-4 border-l-status-used",
-        battery.status === 'COOLING' && "border-l-4 border-l-status-cooling"
+        battery.status === 'LOW' && "border-l-4 border-l-red-900"
       )}>
         <div className="flex justify-between items-start">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-white/5">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-white/5">
               <BatteryIcon className="w-5 h-5 text-primary" />
             </div>
-            <span className="text-xl font-bold tracking-tight">{battery.label || battery.id}</span>
+            <span className="text-2xl font-black tracking-tighter">{battery.label || battery.id}</span>
           </div>
           <StatusBadge status={battery.status as any} />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Zap className={cn("w-4 h-4", isLow ? "text-destructive" : "text-accent")} />
-            <span className={cn("text-sm font-bold", isLow && "text-destructive")}>
-              {battery.chargePercentage}%
-            </span>
+          <div className="flex flex-col">
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Charge</span>
+            <div className="flex items-center gap-2">
+              <Zap className={cn("w-4 h-4", isLow ? "text-destructive" : "text-accent")} />
+              <span className={cn("text-xl font-black", isLow && "text-destructive")}>
+                {battery.chargePercentage}%
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Thermometer className="w-4 h-4 text-status-cooling" />
-            <span className="text-sm font-bold">{battery.internalResistance} mΩ</span>
+          <div className="flex flex-col">
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Resistance</span>
+            <div className="flex items-center gap-2">
+              <Thermometer className="w-4 h-4 text-accent" />
+              <span className="text-xl font-black">{battery.internalResistance} mΩ</span>
+            </div>
           </div>
         </div>
 
-        <div className="absolute bottom-0 left-0 h-1 bg-white/5 w-full">
+        <div className="absolute bottom-0 left-0 h-1.5 bg-white/5 w-full">
           <div 
             className={cn("h-full transition-all duration-1000", isLow ? "bg-destructive" : "bg-accent")} 
-            style={{ width: `${battery.chargePercentage}%` }} 
+            style={{ width: `${Math.min(100, (battery.chargePercentage / 130) * 100)}%` }} 
           />
         </div>
       </Card>

@@ -1,115 +1,57 @@
+
 {
   "entities": {
     "Pit": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Pit",
       "type": "object",
-      "description": "Represents a single robotics pit or team, serving as a container for managing a set of batteries. Access to a pit's battery data is controlled by an access code.",
+      "description": "Represents a single robotics pit or team.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Pit entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The human-readable name of the robotics team or pit."
-        },
-        "accessCode": {
-          "type": "string",
-          "description": "A unique code that users can enter to gain access to manage batteries within this pit."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when this pit was initially created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp of the last time the pit's information was updated.",
-          "format": "date-time"
-        }
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "accessCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "members": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "name",
-        "accessCode",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["id", "name", "accessCode"]
     },
     "Battery": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Battery",
       "type": "object",
-      "description": "Represents an individual battery used by a robotics team, tracking its status and performance metrics.",
+      "description": "Represents an individual battery used by a robotics team.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Battery entity."
-        },
-        "pitId": {
-          "type": "string",
-          "description": "Reference to the Pit this battery belongs to. (Relationship: Pit 1:N Battery)"
-        },
-        "label": {
-          "type": "string",
-          "description": "A human-readable label or identifier for the battery (e.g., 'B1', 'Battery Alpha')."
-        },
-        "chargePercentage": {
-          "type": "number",
-          "description": "The current charge level of the battery, expressed as a percentage (0-100)."
-        },
-        "status": {
-          "type": "string",
-          "description": "The current operational status of the battery (e.g., 'READY', 'CHARGING', 'USED', 'COOLING')."
-        },
-        "lastUsedMatchNumber": {
-          "type": "string",
-          "description": "The identifier of the last match in which this battery was used. Can be a number or custom string."
-        },
-        "internalResistance": {
-          "type": "number",
-          "description": "The measured internal resistance of the battery, typically in milliohms."
-        },
-        "lastStatusChangeAt": {
-          "type": "string",
-          "description": "Timestamp of the last time the battery's status was updated.",
-          "format": "date-time"
-        },
-        "lastReadingAt": {
-          "type": "string",
-          "description": "Timestamp of the last time a charge percentage or internal resistance reading was taken.",
-          "format": "date-time"
-        },
-        "coolingStartTime": {
-          "type": "string",
-          "description": "Timestamp when the battery was marked 'COOLING', used to calculate cooling duration. Null if not cooling.",
-          "format": "date-time"
-        },
-        "qrCodePayload": {
-          "type": "string",
-          "description": "The data string encoded into the physical QR code for this battery, typically the battery's 'id' to enable fast access."
-        }
+        "id": { "type": "string" },
+        "pitId": { "type": "string" },
+        "label": { "type": "string" },
+        "chargePercentage": { "type": "number", "maximum": 130 },
+        "status": { "type": "string", "enum": ["READY", "CHARGING", "USED", "LOW"] },
+        "lastUsedMatchNumber": { "type": "string" },
+        "internalResistance": { "type": "number" },
+        "lastStatusChangeAt": { "type": "string", "format": "date-time" },
+        "lastReadingAt": { "type": "string", "format": "date-time" },
+        "lastFullAt": { "type": "string", "format": "date-time" },
+        "qrCodePayload": { "type": "string" },
+        "notes": { "type": "string" },
+        "creatorId": { "type": "string", "description": "The UID of the user who added this battery entry." }
       },
-      "required": [
-        "id",
-        "pitId",
-        "label",
-        "chargePercentage",
-        "status",
-        "lastUsedMatchNumber",
-        "internalResistance",
-        "lastStatusChangeAt",
-        "lastReadingAt",
-        "qrCodePayload"
-      ]
+      "required": ["id", "pitId", "label", "chargePercentage", "status", "creatorId"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" },
+        "charge": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      }
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "anonymous"]
   },
   "firestore": {
     "structure": [
@@ -117,39 +59,26 @@
         "path": "/pits/{pitId}",
         "definition": {
           "entityName": "Pit",
-          "schema": {
-            "$ref": "#/backend/entities/Pit"
-          },
-          "description": "Top-level collection for robotics pits. Each document represents a team's pit, identified by `pitId`. It includes `ownerId` (the UID of the pit creator) and a `members` map (e.g., `{uid: true}`) to manage which users have collaborative access to this pit's batteries. This `members` map is denormalized to subcollection documents for authorization independence. When a user creates a Pit, their `uid` is added to the `ownerId` and `members` map. When a user joins via `accessCode`, their `uid` is added to `members`.",
-          "params": [
-            {
-              "name": "pitId",
-              "description": "Unique identifier for a specific Pit."
-            }
-          ]
+          "schema": { "$ref": "#/backend/entities/Pit" },
+          "description": "Pit container."
         }
       },
       {
         "path": "/pits/{pitId}/batteries/{batteryId}",
         "definition": {
           "entityName": "Battery",
-          "schema": {
-            "$ref": "#/backend/entities/Battery"
-          },
-          "description": "Subcollection for individual batteries belonging to a specific pit. Each document represents a battery. Crucially, it includes denormalized `pitOwnerId` and `pitMembers` map (copied from the parent `Pit` document) for authorization independence, allowing pit members to update battery statuses without `get()` calls in security rules. All members of the parent pit have full read/write access to these battery documents.",
-          "params": [
-            {
-              "name": "pitId",
-              "description": "Unique identifier of the parent Pit."
-            },
-            {
-              "name": "batteryId",
-              "description": "Unique identifier for a specific Battery within a Pit."
-            }
-          ]
+          "schema": { "$ref": "#/backend/entities/Battery" },
+          "description": "Battery document."
+        }
+      },
+      {
+        "path": "/pits/{pitId}/batteries/{batteryId}/history/{historyId}",
+        "definition": {
+          "entityName": "HistoryEntry",
+          "schema": { "$ref": "#/backend/entities/HistoryEntry" },
+          "description": "History log for a battery."
         }
       }
-    ],
-    "reasoning": "The recommended Firestore structure is designed to be secure, scalable, and debuggable, strictly adhering to the core design principles and strategy mandates. It leverages a hierarchical collection model with strategic denormalization to achieve Authorization Independence and robust QAP support.\n\n1.  **Authorization Independence (CRITICAL) & Denormalization:** The primary authorization concern is managing access to a 'Pit' and its 'Batteries'. To avoid slow, contention-prone, and non-atomic `get()` calls in security rules, the authorization context (pit membership) is denormalized. Each `Pit` document (`/pits/{pitId}`) will contain an `ownerId` (the creator's UID) and a `members` map (`{uid: true, ...}`) listing all authorized users. Crucially, every `Battery` document within a pit's subcollection (`/pits/{pitId}/batteries/{batteryId}`) will denormalize and store these same `pitOwnerId` and `pitMembers` fields from its parent `Pit`. This allows security rules for `Battery` documents to evaluate `request.auth.uid` against `resource.data.pitMembers` directly, ensuring atomic operations (transactions, batches) on batteries are secure without needing to read the parent `Pit` document.\n\n2.  **Structural Segregation (Homogeneous Security Posture):**\n    *   The `/pits` collection houses documents with a uniform security posture: only the `ownerId` has full control, and `members` have read/write access to nested batteries. All pits are managed similarly.\n    *   The `/pits/{pitId}/batteries` subcollection also maintains a homogeneous security posture: all batteries within a given pit are accessible (read/write) by all members of that specific pit. There's no mixing of public/private batteries within the same pit's subcollection.\n\n3.  **Access Modeling & QAPs (Rules are not Filters):**\n    *   **Pits Collection (`/pits/{pitId}`):** Users can list the pits they own or are members of. Security rules can enforce this by checking `resource.data.ownerId == request.auth.uid` or `resource.data.members[request.auth.uid] == true` in a `list` operation, which Firestore can efficiently query against.\n    *   **Batteries Subcollection (`/pits/{pitId}/batteries/{batteryId}`):** Once a user is authenticated as a member of a specific pit, they are authorized to list, read, and write all battery documents within that pit. The denormalized `pitMembers` field in each `Battery` document enables security rules to enforce `request.auth.uid in resource.data.pitMembers` for any read/write operation, including `list`, guaranteeing QAPs are met without filtering client-side or requiring complex server-side logic.\n    *   The `accessCode` mechanism, handled via Cloud Functions, manages initial user enrollment into a pit, updating the `members` map in the `Pit` document and subsequently triggering updates to `pitMembers` in all associated `Battery` documents.\n\n4.  **Data Clarity and Predictability:** The structure uses descriptive path parameters (`pitId`, `batteryId`), standardized field names (`ownerId`, `members`), and explicit state modeling (`status` field in Battery) to enhance debuggability and maintainability."
+    ]
   }
 }
