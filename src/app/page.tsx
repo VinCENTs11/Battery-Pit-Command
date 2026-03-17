@@ -37,8 +37,6 @@ export default function EntryPage() {
         toast({ variant: "destructive", title: "Pit Not Found", description: "Check your access code and try again." });
       } else {
         const pitId = snap.docs[0].id;
-        // In a real app, we'd add the user to the members map here via a Server Action or Cloud Function
-        // For this MVP, we'll navigate and assume the rules are handled by the 'pitMembers' map on batteries
         router.push(`/pit/${pitId}`);
       }
     } catch (err) {
@@ -57,7 +55,7 @@ export default function EntryPage() {
       
       await setDoc(doc(db, "pits", pitId), {
         id: pitId,
-        name: "My Robotics Pit",
+        name: "Spartatroniks 3512 Pit",
         accessCode: generatedCode,
         ownerId: user.uid,
         members: { [user.uid]: true },
@@ -82,12 +80,15 @@ export default function EntryPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-background to-card/20">
-      <div className="flex flex-col items-center gap-4 mb-12">
+      <div className="flex flex-col items-center gap-4 mb-12 text-center">
         <div className="p-4 rounded-3xl bg-primary shadow-2xl shadow-primary/20">
           <BatteryIcon className="w-12 h-12 text-white" />
         </div>
-        <h1 className="text-4xl font-black tracking-tighter">PIT COMMAND</h1>
-        <p className="text-muted-foreground font-medium text-center max-w-xs">
+        <div>
+          <h1 className="text-4xl font-black tracking-tighter">SPARTATRONIKS</h1>
+          <p className="text-primary font-black tracking-widest text-xl">3512</p>
+        </div>
+        <p className="text-muted-foreground font-medium max-w-xs mt-2">
           Collaborative battery management for robotics teams.
         </p>
       </div>
@@ -121,7 +122,7 @@ export default function EntryPage() {
 
         <Button variant="outline" className="w-full h-12 border-primary/20 hover:bg-primary/5" onClick={handleCreate} disabled={loading}>
           <Plus className="mr-2" />
-          Create My Own Pit
+          Create New Pit
         </Button>
       </div>
     </div>

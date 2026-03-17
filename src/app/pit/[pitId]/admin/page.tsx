@@ -2,17 +2,29 @@
 
 import { use } from "react";
 import { collection, doc, deleteDoc, query, orderBy } from "firebase/firestore";
-import { useFirestore, useCollection, useMemoFirebase } from "@/firebase";
+import { useFirestore, useCollection, useMemoFirebase, useUser } from "@/firebase";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, Trash2, Database } from "lucide-react";
+import { ChevronLeft, Trash2, Database, AlertTriangle, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function AdminPage({ params }: { params: Promise<{ pitId: string }> }) {
   const { pitId } = use(params);
   const router = useRouter();
   const { toast } = useToast();
   const db = useFirestore();
+  const { user } = useUser();
   
   const batteriesQuery = useMemoFirebase(() => 
     query(collection(doc(db, "pits", pitId), "batteries"), orderBy("label", "asc")), 
@@ -27,6 +39,16 @@ export default function AdminPage({ params }: { params: Promise<{ pitId: string 
       toast({ title: "Battery Removed", description: `"${label}" was deleted.` });
     } catch (err) {
       toast({ variant: "destructive", title: "Delete Failed" });
+    }
+  }
+
+  async function handleDeletePit() {
+    try {
+      await deleteDoc(doc(db, "pits", pitId));
+      toast({ title: "Pit Deleted", description: "All pit data has been removed." });
+      router.push('/');
+    } catch (err) {
+      toast({ variant: "destructive", title: "Error", description: "Failed to delete pit. Permissions required." });
     }
   }
 
@@ -69,11 +91,37 @@ export default function AdminPage({ params }: { params: Promise<{ pitId: string 
           </div>
         </section>
 
-        <section className="p-6 border border-white/5 rounded-2xl bg-white/5">
-          <h3 className="text-[10px] font-black uppercase tracking-widest text-white/40 mb-2">Team Access</h3>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            New members can join using your pit's access code from the main landing page. All members have permission to update battery statuses.
-          </p>
+        <section className="p-6 border border-white/5 rounded-2xl bg-white/5 space-y-4">
+          <div className="space-y-2">
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-white/40">Team Access</h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              New members can join using your pit's access code from the main landing page. All members have permission to update battery statuses.
+            </p>
+          </div>
+
+          <div className="pt-4 border-t border-white/5">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="w-full font-black uppercase tracking-widest h-12 rounded-xl">
+                  <AlertTriangle className="mr-2 w-4 h-4" /> Delete Pit Server
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="bg-card border-white/10 rounded-3xl">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="text-xl font-black uppercase tracking-tight">Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription className="text-muted-foreground text-sm">
+                    This will permanently delete the pit server and all its battery data. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="rounded-xl font-bold">Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeletePit} className="bg-destructive hover:bg-destructive/90 rounded-xl font-black uppercase tracking-widest">
+                    Delete Server
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </section>
       </main>
     </div>

@@ -12,16 +12,16 @@ import { z } from 'genkit';
 
 // Input schema for a single battery
 const BatterySchema = z.object({
-  id: z.string().describe('Unique identifier for the battery (e.g., "B1").'),
-  chargePercentage: z.number().min(0).max(100).describe('Current charge level of the battery (0-100%).'),
-  internalResistance: z.number().min(0).describe('Internal resistance of the battery in milliohms (mΩ). Lower is better.'),
-  status: z.enum(['READY', 'CHARGING', 'USED', 'COOLING']).describe('Current status of the battery.'),
-  lastUsedMatchNumber: z.number().min(0).describe('The last match number the battery was used in. 0 if never used, higher number indicates more recent use.'),
+  id: z.string().describe('Unique identifier for the battery.'),
+  chargePercentage: z.number().min(0).max(130).describe('Current charge level (up to 130%).'),
+  internalResistance: z.number().min(0).describe('Internal resistance in milliohms (mΩ). Lower is better.'),
+  status: z.enum(['READY', 'CHARGING', 'USED', 'LOW']).describe('Current status of the battery.'),
+  lastUsedMatchNumber: z.union([z.number(), z.string()]).describe('Last match used.'),
 });
 export type Battery = z.infer<typeof BatterySchema>;
 
 const RecommendBestBatteryInputSchema = z.object({
-  batteries: z.array(BatterySchema).describe('A list of all available batteries with their current stats.'),
+  batteries: z.array(BatterySchema).describe('A list of all available batteries.'),
 });
 export type RecommendBestBatteryInput = z.infer<typeof RecommendBestBatteryInputSchema>;
 
@@ -37,23 +37,17 @@ export async function recommendBestBattery(input: RecommendBestBatteryInput): Pr
 
 const bestBatteryPrompt = ai.definePrompt({
   name: 'bestBatteryPrompt',
-  input: { schema: z.object({ bestBattery: BatterySchema }) }, // Only pass the best battery identified by the flow
+  input: { schema: z.object({ bestBattery: BatterySchema }) },
   output: { schema: RecommendedBatteryOutputSchema },
-  prompt: `You are an expert pit crew assistant. Your task is to explain why a specific battery has been recommended as the best choice for the next match, based on provided criteria.
+  prompt: `You are an expert pit crew assistant for Spartatroniks 3512. Explain why this battery is the optimal choice for the next match.
 
 The recommended battery is:
 - ID: {{{bestBattery.id}}}
-- Charge Percentage: {{{bestBattery.chargePercentage}}}%
+- Charge Percentage: {{{bestBattery.chargePercentage}}}% (Max 130%)
 - Internal Resistance: {{{bestBattery.internalResistance}}} mΩ
 - Status: {{{bestBattery.status}}}
-- Last Used Match: {{{bestBattery.lastUsedMatchNumber}}}
 
-Explain concisely why this battery is the best choice for the next match, considering the following priorities:
-1.  Highest charge percentage.
-2.  Lowest internal resistance.
-3.  Batteries that are cooling or recently used (status 'COOLING' or 'USED') were automatically excluded from consideration.
-
-Your explanation should be helpful for a pit crew member to quickly understand the recommendation.
+Highlight that we prioritize LOW internal resistance and HIGH charge (up to 130%). Be concise and encouraging for the pit crew.
 `,
 });
 
@@ -61,38 +55,37 @@ const recommendBestBatteryFlow = ai.defineFlow(
   {
     name: 'recommendBestBatteryFlow',
     inputSchema: RecommendBestBatteryInputSchema,
-    outputSchema: RecommendedBatteryOutputSchema,
+    outputSchema: RecommendBestBatteryOutputSchema,
   },
   async (input) => {
     const { batteries } = input;
 
-    // 1. Filter out cooling or recently used batteries
+    // Filter for READY batteries only
     const availableBatteries = batteries.filter(battery =>
-      battery.status !== 'COOLING' && battery.status !== 'USED'
+      battery.status === 'READY'
     );
 
     if (availableBatteries.length === 0) {
-      // If no suitable batteries are found, return a default or error.
       return {
         id: 'N/A',
-        reason: 'No suitable batteries are currently available. All batteries are either cooling, recently used, or in an unsuitable state.',
+        reason: 'No batteries are currently marked as READY. Check the charging queue.',
       };
     }
 
-    // 2. Sort the remaining batteries based on criteria
-    // Priority: Highest charge percentage, then lowest internal resistance
+    // Sort criteria for Spartatroniks:
+    // 1. Lowest Internal Resistance (Highest performance)
+    // 2. Highest Charge (Up to 130%)
     availableBatteries.sort((a, b) => {
-      // Primary sort: chargePercentage (descending)
-      if (b.chargePercentage !== a.chargePercentage) {
-        return b.chargePercentage - a.chargePercentage;
+      // Primary: Internal Resistance (ascending)
+      if (a.internalResistance !== b.internalResistance) {
+        return a.internalResistance - b.internalResistance;
       }
-      // Secondary sort: internalResistance (ascending)
-      return a.internalResistance - b.internalResistance;
+      // Secondary: Charge (descending)
+      return b.chargePercentage - a.chargePercentage;
     });
 
     const bestBattery = availableBatteries[0];
 
-    // 3. Use the LLM to generate a reason for the recommendation
     const { output } = await bestBatteryPrompt({ bestBattery });
     return output!;
   }

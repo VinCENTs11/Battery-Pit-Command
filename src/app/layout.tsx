@@ -4,8 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { FirebaseClientProvider } from "@/firebase/client-provider";
 
 export const metadata: Metadata = {
-  title: 'Pit Command | Robotics Battery Tracking',
-  description: 'Real-time battery management for competition robotics pits.',
+  title: 'Spartatroniks 3512 | Pit Command',
+  description: 'Real-time battery management for Spartatroniks 3512 robotics pit.',
 };
 
 export default function RootLayout({
