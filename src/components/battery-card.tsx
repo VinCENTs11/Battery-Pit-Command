@@ -20,11 +20,16 @@ export function BatteryCard({ battery, pitId }: { battery: any, pitId: string })
   const clickTimer = useRef<NodeJS.Timeout | null>(null);
 
   const handleTripleTap = (e: React.MouseEvent | React.TouchEvent) => {
-    // If it's a link click, we don't want to prevent navigation unless it's a triple tap
     const nowCount = clickCount + 1;
     setClickCount(nowCount);
 
     if (clickTimer.current) clearTimeout(clickTimer.current);
+
+    // If the battery is locked, prevent single-tap navigation to edit page
+    if (battery.isLockedForMatch && nowCount < 3) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
 
     if (nowCount === 3) {
       e.preventDefault();
@@ -39,8 +44,12 @@ export function BatteryCard({ battery, pitId }: { battery: any, pitId: string })
   };
 
   const toggleLock = async () => {
-    if (battery.status !== 'READY') {
-      toast({ variant: "destructive", title: "Cannot Lock", description: "Only READY batteries can be used in a match." });
+    if (battery.status !== 'READY' && !battery.isLockedForMatch) {
+      toast({ 
+        variant: "destructive", 
+        title: "Cannot Lock", 
+        description: "Only READY batteries can be used in a match." 
+      });
       return;
     }
 
@@ -52,7 +61,7 @@ export function BatteryCard({ battery, pitId }: { battery: any, pitId: string })
       });
       toast({ 
         title: newStatus ? "Battery Locked" : "Battery Unlocked", 
-        description: newStatus ? `${battery.label} is in the match lineup.` : `${battery.label} released.`
+        description: newStatus ? `${battery.label} is in the match lineup.` : `${battery.label} released and editable.`
       });
     } catch (err) {
       console.error("Lock error", err);
