@@ -35,7 +35,9 @@
         "lastFullAt": { "type": "string", "format": "date-time" },
         "qrCodePayload": { "type": "string" },
         "notes": { "type": "string" },
-        "creatorId": { "type": "string", "description": "The UID of the user who added this battery entry." }
+        "creatorId": { "type": "string" },
+        "isLockedForMatch": { "type": "boolean", "default": false },
+        "lockedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "pitId", "label", "chargePercentage", "status", "creatorId"]
     },
