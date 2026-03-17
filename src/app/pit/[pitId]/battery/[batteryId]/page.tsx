@@ -1,13 +1,13 @@
 
 "use client";
 
-import { use, useState, useEffect, useMemo } from "react";
+import { use, useState, useEffect, useMemo, useRef } from "react";
 import { doc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, limit, deleteDoc } from "firebase/firestore";
 import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusType } from "@/components/status-badge";
-import { ChevronLeft, Zap, Check, RefreshCw, AlertCircle, Loader2, Save, History, Edit3, QrCode as QrIcon, X, Trash2 } from "lucide-react";
+import { ChevronLeft, Zap, Check, RefreshCw, AlertCircle, Loader2, Save, History, Edit3, QrCode as QrIcon, X, Trash2, Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +32,7 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
   const db = useFirestore();
   const { user } = useUser();
   
+  const qrRef = useRef<SVGSVGElement>(null);
   const [battery, setBattery] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -72,6 +73,30 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
     if (typeof window === 'undefined') return "";
     return `${window.location.origin}/pit/${pitId}/battery/${batteryId}`;
   }, [pitId, batteryId]);
+
+  const downloadQRCode = () => {
+    const svg = qrRef.current;
+    if (!svg) return;
+
+    const svgData = new XMLSerializer().serializeToString(svg);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const img = new Image();
+
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx?.drawImage(img, 0, 0);
+      const pngFile = canvas.toDataURL("image/png");
+      const downloadLink = document.createElement("a");
+      downloadLink.download = `QR-${battery.label || batteryId}.png`;
+      downloadLink.href = pngFile;
+      downloadLink.click();
+      toast({ title: "QR Code Exported", description: "Image saved to your device gallery." });
+    };
+
+    img.src = "data:image/svg+xml;base64," + btoa(svgData);
+  };
 
   async function logHistory(status: string, charge: number, notes: string = "") {
     try {
@@ -340,13 +365,18 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
         <Card className="bg-white/5 border-none rounded-[2rem] overflow-hidden">
           <CardContent className="p-8 flex flex-col items-center text-center gap-6">
             <div className="p-4 bg-white rounded-3xl shadow-xl">
-              <QRCodeSVG value={qrUrl} size={180} level="H" includeMargin={true} />
+              <QRCodeSVG ref={qrRef} value={qrUrl} size={180} level="H" includeMargin={true} />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-lg font-black uppercase tracking-tight">QR Asset Link</h3>
-              <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em]">
-                Linked ID: <span className="text-primary">{batteryId}</span>
-              </p>
+            <div className="space-y-4 w-full">
+              <div className="space-y-1">
+                <h3 className="text-lg font-black uppercase tracking-tight">QR Asset Link</h3>
+                <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em]">
+                  Linked ID: <span className="text-primary">{batteryId}</span>
+                </p>
+              </div>
+              <Button onClick={downloadQRCode} variant="outline" className="w-full rounded-2xl border-white/10 hover:bg-white/5 font-black uppercase tracking-widest h-12">
+                <Download className="mr-2 w-4 h-4" /> Save to Gallery
+              </Button>
             </div>
           </CardContent>
         </Card>
