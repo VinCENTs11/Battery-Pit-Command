@@ -70,19 +70,20 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
   const filteredBatteries = useMemo(() => {
     if (!batteries) return [];
     
-    let result = batteries.filter(b => {
+    let result = [...batteries].filter(b => {
       const matchesSearch = (b.label || "").toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStatus = statusFilter === "ALL" || b.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
 
     result.sort((a, b) => {
+      const valA = (val: any) => Number(val) || 0;
       switch (sortOrder) {
         case "LABEL_ASC": return (a.label || "").localeCompare(b.label || "");
-        case "CHARGE_DESC": return (b.chargePercentage || 0) - (a.chargePercentage || 0);
-        case "RESISTANCE_ASC": return (a.internalResistance || 0) - (b.internalResistance || 0);
-        case "USED_DESC": return (parseInt(b.lastUsedMatchNumber) || 0) - (parseInt(a.lastUsedMatchNumber) || 0);
-        case "USED_ASC": return (parseInt(a.lastUsedMatchNumber) || 0) - (parseInt(b.lastUsedMatchNumber) || 0);
+        case "CHARGE_DESC": return valA(b.chargePercentage) - valA(a.chargePercentage);
+        case "RESISTANCE_ASC": return valA(a.internalResistance) - valA(b.internalResistance);
+        case "USED_DESC": return valA(b.lastUsedMatchNumber) - valA(a.lastUsedMatchNumber);
+        case "USED_ASC": return valA(a.lastUsedMatchNumber) - valA(b.lastUsedMatchNumber);
         default: return 0;
       }
     });
@@ -156,49 +157,17 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             <h1 className="text-4xl font-black font-headline tracking-tighter text-white">
               SPARTATRONIKS 3512
             </h1>
-            <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
-              <span className="text-muted-foreground text-xs font-bold tracking-widest uppercase">
-                SERVER CODE: <span className="text-primary font-black">{pit?.accessCode || "..."}</span>
-              </span>
-              <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
+                <span className="text-muted-foreground text-[10px] font-bold tracking-widest uppercase">
+                  SERVER CODE: <span className="text-primary font-black">{pit?.accessCode || "..."}</span>
+                </span>
+                <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
+              </div>
+              <span className="text-[10px] font-black text-accent tracking-[0.4em] uppercase">R C U L</span>
             </div>
           </div>
           <div className="flex gap-2">
-            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="text-white/60 hover:text-white hover:bg-white/10 rounded-2xl">
-                  <Plus className="w-6 h-6" />
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="bg-card border-white/10 rounded-[2rem]">
-                <DialogHeader>
-                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">New Battery Entry</DialogTitle>
-                  <DialogDescription className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">
-                    Entry will be tagged to your account for deletion rights.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="py-6">
-                  <Label htmlFor="label" className="text-[10px] font-black uppercase text-muted-foreground mb-2 block tracking-widest">Battery Identifier</Label>
-                  <Input
-                    id="label"
-                    value={newBatteryLabel}
-                    onChange={(e) => setNewBatteryLabel(e.target.value)}
-                    placeholder="e.g. ALPHA-01"
-                    className="bg-background border-white/10 h-14 text-2xl font-black tracking-tighter"
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddBattery()}
-                  />
-                </div>
-                <DialogFooter>
-                  <Button 
-                    onClick={handleAddBattery} 
-                    disabled={isAdding || !newBatteryLabel.trim()}
-                    className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl text-lg shadow-xl shadow-primary/20"
-                  >
-                    {isAdding ? <Loader2 className="animate-spin" /> : "Deploy to Pit"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
             <Link href={`/pit/${pitId}/admin`}>
               <Button variant="ghost" size="icon" className="text-white/60 hover:text-white hover:bg-white/10 rounded-2xl">
                 <Settings className="w-6 h-6" />
@@ -270,7 +239,44 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
 
       <main className="px-6 flex-1">
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-black tracking-tight text-white/90 uppercase">Active Inventory</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-xl font-black tracking-tight text-white/90 uppercase">Active Inventory</h2>
+            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 w-8 p-0 rounded-lg border-white/10 hover:bg-white/5 hover:text-white">
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="bg-card border-white/10 rounded-[2rem]">
+                <DialogHeader>
+                  <DialogTitle className="text-2xl font-black uppercase tracking-tight">New Battery Entry</DialogTitle>
+                  <DialogDescription className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                    Entry will be tagged to your account for deletion rights.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="py-6">
+                  <Label htmlFor="label" className="text-[10px] font-black uppercase text-muted-foreground mb-2 block tracking-widest">Battery Identifier</Label>
+                  <Input
+                    id="label"
+                    value={newBatteryLabel}
+                    onChange={(e) => setNewBatteryLabel(e.target.value)}
+                    placeholder="e.g. ALPHA-01"
+                    className="bg-background border-white/10 h-14 text-2xl font-black tracking-tighter"
+                    onKeyDown={(e) => e.key === 'Enter' && handleAddBattery()}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button 
+                    onClick={handleAddBattery} 
+                    disabled={isAdding || !newBatteryLabel.trim()}
+                    className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl text-lg shadow-xl shadow-primary/20"
+                  >
+                    {isAdding ? <Loader2 className="animate-spin" /> : "Deploy to Pit"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
           <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{filteredBatteries.length} Results</span>
         </div>
 
@@ -291,7 +297,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
                 </div>
                 <div className="space-y-2">
                   <p className="text-white font-black uppercase tracking-tight text-lg">No Results Found</p>
-                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Try adjusting search or filters</p>
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-widest">Inventory is empty or filtered</p>
                 </div>
               </div>
             )}

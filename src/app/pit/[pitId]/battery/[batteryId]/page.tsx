@@ -1,17 +1,29 @@
+
 "use client";
 
 import { use, useState, useEffect, useMemo } from "react";
-import { doc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, limit } from "firebase/firestore";
+import { doc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, limit, deleteDoc } from "firebase/firestore";
 import { useFirestore, useUser, useCollection, useMemoFirebase } from "@/firebase";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusType } from "@/components/status-badge";
-import { ChevronLeft, Zap, Check, RefreshCw, AlertCircle, Loader2, Save, History, Edit3, QrCode as QrIcon, X } from "lucide-react";
+import { ChevronLeft, Zap, Check, RefreshCw, AlertCircle, Loader2, Save, History, Edit3, QrCode as QrIcon, X, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { QRCodeSVG } from "qrcode.react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 export default function BatteryPage({ params }: { params: Promise<{ pitId: string, batteryId: string }> }) {
   const router = useRouter();
@@ -132,6 +144,17 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
     }
   }
 
+  async function handleDelete() {
+    if (!battery) return;
+    try {
+      await deleteDoc(doc(db, "pits", pitId, "batteries", batteryId));
+      toast({ title: "Battery Deleted", description: "Entry permanently removed from pit." });
+      router.push(`/pit/${pitId}`);
+    } catch (err) {
+      toast({ variant: "destructive", title: "Delete Failed", description: "Only creators or owners can delete items." });
+    }
+  }
+
   if (loading) return (
     <div className="h-screen flex items-center justify-center">
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -159,7 +182,7 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
           onClick={() => setEditing(!editing)}
           className={`font-black uppercase tracking-widest px-4 h-9 rounded-xl ${editing ? 'bg-primary' : 'bg-white/10'}`}
         >
-          {editing ? <><X className="mr-2 w-4 h-4" /> Cancel</> : <><Edit3 className="mr-2 w-4 h-4" /> Edit Parameters</>}
+          {editing ? <><X className="mr-2 w-4 h-4" /> Cancel</> : <><Edit3 className="mr-2 w-4 h-4" /> Edit</>}
         </Button>
       </header>
 
@@ -212,7 +235,7 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
         {editing ? (
           <Card className="bg-white/5 border-primary/20 shadow-xl rounded-[2rem]">
             <CardHeader>
-              <CardTitle className="text-xl font-black uppercase tracking-tight">Edit Configuration</CardTitle>
+              <CardTitle className="text-xl font-black uppercase tracking-tight">Configuration</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
@@ -234,29 +257,54 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
                 <Input value={editMatch} onChange={(e) => setEditMatch(e.target.value)} className="bg-background h-12 rounded-xl text-lg font-bold" />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Log Entry Notes</label>
-                <Textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="bg-background min-h-[120px] rounded-xl text-sm" placeholder="Add technical notes here..." />
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Notes</label>
+                <Textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="bg-background min-h-[120px] rounded-xl text-sm" placeholder="Technical notes..." />
               </div>
-              <Button onClick={handleSave} className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl shadow-lg shadow-primary/20">
-                <Save className="mr-2" /> Commit Changes
-              </Button>
+              
+              <div className="flex flex-col gap-3">
+                <Button onClick={handleSave} className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl">
+                  <Save className="mr-2" /> Save Changes
+                </Button>
+                
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="ghost" className="w-full text-destructive hover:bg-destructive/10 font-black uppercase tracking-widest h-14 rounded-2xl">
+                      <Trash2 className="mr-2 w-4 h-4" /> Delete Battery
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="bg-card border-white/10 rounded-3xl">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="font-black uppercase">Permanent Deletion</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This will remove the battery and all service history. This action is irreversible.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="rounded-xl font-bold">Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90 rounded-xl font-black uppercase">
+                        Confirm Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
             </CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-2 gap-4">
-            <Button disabled={updating} onClick={() => updateStatus('READY')} className="h-28 flex-col gap-2 bg-status-ready hover:bg-status-ready/90 active:scale-95 transition-all rounded-3xl">
+            <Button disabled={updating} onClick={() => updateStatus('READY')} className="h-28 flex-col gap-2 bg-status-ready hover:bg-status-ready/90 rounded-3xl">
               <Check className="w-8 h-8" />
               <span className="font-black uppercase text-[10px] tracking-widest">Mark Ready</span>
             </Button>
-            <Button disabled={updating} onClick={() => updateStatus('CHARGING')} className="h-28 flex-col gap-2 bg-status-charging text-black hover:bg-status-charging/90 active:scale-95 transition-all rounded-3xl">
+            <Button disabled={updating} onClick={() => updateStatus('CHARGING')} className="h-28 flex-col gap-2 bg-status-charging text-black hover:bg-status-charging/90 rounded-3xl">
               <RefreshCw className="w-8 h-8" />
               <span className="font-black uppercase text-[10px] tracking-widest">Start Charge</span>
             </Button>
-            <Button disabled={updating} onClick={() => updateStatus('USED')} className="h-28 flex-col gap-2 bg-status-used hover:bg-status-used/90 active:scale-95 transition-all rounded-3xl">
+            <Button disabled={updating} onClick={() => updateStatus('USED')} className="h-28 flex-col gap-2 bg-status-used hover:bg-status-used/90 rounded-3xl">
               <Zap className="w-8 h-8" />
               <span className="font-black uppercase text-[10px] tracking-widest">Mark Used</span>
             </Button>
-            <Button disabled={updating} onClick={() => updateStatus('LOW')} className="h-28 flex-col gap-2 bg-red-900 hover:bg-red-800 active:scale-95 transition-all rounded-3xl">
+            <Button disabled={updating} onClick={() => updateStatus('LOW')} className="h-28 flex-col gap-2 bg-red-900 hover:bg-red-800 rounded-3xl">
               <AlertCircle className="w-8 h-8" />
               <span className="font-black uppercase text-[10px] tracking-widest">Flag Low</span>
             </Button>
@@ -267,20 +315,18 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <History className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-black uppercase tracking-tight">Full Service History</h2>
+            <h2 className="text-xl font-black uppercase tracking-tight">Service History</h2>
           </div>
           <div className="space-y-3">
             {history?.map((entry: any) => (
               <div key={entry.id} className="p-6 bg-white/5 rounded-3xl border border-white/5 flex flex-col gap-2">
                 <div className="flex justify-between items-center">
-                  <div className="text-4xl font-black text-white">{entry.charge}%</div>
+                  <div className="text-5xl font-black text-white">{entry.charge}%</div>
                   <StatusBadge status={entry.status as any} className="px-4 py-1" />
                 </div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                    {new Date(entry.timestamp).toLocaleString()}
-                  </p>
-                </div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                  {new Date(entry.timestamp).toLocaleString()}
+                </p>
                 {entry.notes && <p className="text-sm text-white/50 border-t border-white/5 pt-2 mt-1">{entry.notes}</p>}
               </div>
             ))}
@@ -297,9 +343,9 @@ export default function BatteryPage({ params }: { params: Promise<{ pitId: strin
               <QRCodeSVG value={qrUrl} size={180} level="H" includeMargin={true} />
             </div>
             <div className="space-y-1">
-              <h3 className="text-lg font-black uppercase tracking-tight">Technical QR Asset</h3>
+              <h3 className="text-lg font-black uppercase tracking-tight">QR Asset Link</h3>
               <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em]">
-                Permanently Linked: <span className="text-primary">{batteryId}</span>
+                Linked ID: <span className="text-primary">{batteryId}</span>
               </p>
             </div>
           </CardContent>
