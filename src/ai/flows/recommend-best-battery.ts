@@ -25,11 +25,11 @@ const RecommendBestBatteryInputSchema = z.object({
 });
 export type RecommendBestBatteryInput = z.infer<typeof RecommendBestBatteryInputSchema>;
 
-const RecommendedBatteryOutputSchema = z.object({
+const RecommendBestBatteryOutputSchema = z.object({
   id: z.string().describe('The ID of the recommended battery.'),
   reason: z.string().describe('A brief explanation for why this battery was recommended.'),
 });
-export type RecommendBestBatteryOutput = z.infer<typeof RecommendedBatteryOutputSchema>;
+export type RecommendBestBatteryOutput = z.infer<typeof RecommendBestBatteryOutputSchema>;
 
 export async function recommendBestBattery(input: RecommendBestBatteryInput): Promise<RecommendBestBatteryOutput> {
   return recommendBestBatteryFlow(input);
@@ -38,7 +38,7 @@ export async function recommendBestBattery(input: RecommendBestBatteryInput): Pr
 const bestBatteryPrompt = ai.definePrompt({
   name: 'bestBatteryPrompt',
   input: { schema: z.object({ bestBattery: BatterySchema }) },
-  output: { schema: RecommendedBatteryOutputSchema },
+  output: { schema: RecommendBestBatteryOutputSchema },
   prompt: `You are an expert pit crew assistant for Spartatroniks 3512. Explain why this battery is the optimal choice for the next match.
 
 The recommended battery is:
