@@ -203,18 +203,6 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             </div>
           </div>
           <div className="flex gap-2">
-            <Button 
-              variant={matchMode ? "default" : "secondary"} 
-              size="sm" 
-              onClick={() => setMatchMode(!matchMode)}
-              className={cn(
-                "font-black uppercase tracking-widest rounded-xl transition-all h-10 px-4",
-                matchMode ? "bg-red-600 hover:bg-red-700 shadow-[0_0_20px_rgba(220,38,38,0.4)]" : "bg-white/10"
-              )}
-            >
-              <Sword className="w-4 h-4 mr-2" />
-              {matchMode ? "ACTIVE MATCH" : "MATCH MODE"}
-            </Button>
             <Link href={`/pit/${pitId}/admin`}>
               <Button variant="ghost" size="icon" className="text-white/60 hover:text-white hover:bg-white/10 rounded-2xl">
                 <Settings className="w-6 h-6" />
@@ -335,43 +323,58 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             <h2 className="text-xl font-black tracking-tight text-white/90 uppercase">
               {matchMode ? "Match Selection" : "Active Inventory"}
             </h2>
-            {!matchMode && (
-              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 w-8 p-0 rounded-lg border-white/10 hover:bg-white/5 hover:text-white">
-                    <Plus className="w-4 h-4" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="bg-card border-white/10 rounded-[2rem]">
-                  <DialogHeader>
-                    <DialogTitle className="text-2xl font-black uppercase tracking-tight">New Battery Entry</DialogTitle>
-                    <DialogDescription className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">
-                      Initializes with default READY status.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="py-6">
-                    <Label htmlFor="label" className="text-[10px] font-black uppercase text-muted-foreground mb-2 block tracking-widest">Battery Identifier</Label>
-                    <Input
-                      id="label"
-                      value={newBatteryLabel}
-                      onChange={(e) => setNewBatteryLabel(e.target.value)}
-                      placeholder="e.g. 1"
-                      className="bg-background border-white/10 h-14 text-2xl font-black tracking-tighter"
-                      onKeyDown={(e) => e.key === 'Enter' && handleAddBattery()}
-                    />
-                  </div>
-                  <DialogFooter>
-                    <Button 
-                      onClick={handleAddBattery} 
-                      disabled={isAdding || !newBatteryLabel.trim()}
-                      className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl text-lg shadow-xl shadow-primary/20"
-                    >
-                      {isAdding ? <Loader2 className="animate-spin" /> : "Deploy to Pit"}
+            <div className="flex items-center gap-2">
+              <Button 
+                variant={matchMode ? "default" : "secondary"} 
+                size="sm" 
+                onClick={() => setMatchMode(!matchMode)}
+                className={cn(
+                  "font-black uppercase tracking-widest rounded-xl transition-all h-8 px-3 text-[10px]",
+                  matchMode ? "bg-red-600 hover:bg-red-700 shadow-[0_0_15px_rgba(220,38,38,0.3)]" : "bg-white/10"
+                )}
+              >
+                <Sword className="w-3 h-3 mr-1.5" />
+                {matchMode ? "ACTIVE MATCH" : "MATCH MODE"}
+              </Button>
+              
+              {!matchMode && (
+                <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 w-8 p-0 rounded-lg border-white/10 hover:bg-white/5 hover:text-white">
+                      <Plus className="w-4 h-4" />
                     </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
+                  </DialogTrigger>
+                  <DialogContent className="bg-card border-white/10 rounded-[2rem]">
+                    <DialogHeader>
+                      <DialogTitle className="text-2xl font-black uppercase tracking-tight">New Battery Entry</DialogTitle>
+                      <DialogDescription className="text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                        Initializes with default READY status.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-6">
+                      <Label htmlFor="label" className="text-[10px] font-black uppercase text-muted-foreground mb-2 block tracking-widest">Battery Identifier</Label>
+                      <Input
+                        id="label"
+                        value={newBatteryLabel}
+                        onChange={(e) => setNewBatteryLabel(e.target.value)}
+                        placeholder="e.g. 1"
+                        className="bg-background border-white/10 h-14 text-2xl font-black tracking-tighter"
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddBattery()}
+                      />
+                    </div>
+                    <DialogFooter>
+                      <Button 
+                        onClick={handleAddBattery} 
+                        disabled={isAdding || !newBatteryLabel.trim()}
+                        className="w-full bg-primary font-black uppercase tracking-widest h-14 rounded-2xl text-lg shadow-xl shadow-primary/20"
+                      >
+                        {isAdding ? <Loader2 className="animate-spin" /> : "Deploy to Pit"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </div>
           </div>
           <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
             {isBatteriesLoading ? "..." : filteredBatteries.length} Units
