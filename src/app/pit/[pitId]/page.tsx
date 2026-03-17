@@ -191,14 +191,9 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
             <h1 className="text-4xl font-black font-headline tracking-tighter text-white">
               SPARTATRONIKS 3512
             </h1>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
-                <span className="text-muted-foreground text-[10px] font-bold tracking-widest uppercase">
-                  SERVER CODE: <span className="text-destructive font-black">{pit?.accessCode || "..."}</span>
-                </span>
-                <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-destructive transition-colors" />
-              </div>
-              <span className="text-[10px] font-black text-accent tracking-[0.4em] uppercase">READY CHARGING USED LOW</span>
+            <div className="flex items-center gap-2 group cursor-pointer" onClick={copyCode}>
+              <span className="text-destructive font-black text-2xl tracking-widest">{pit?.accessCode || "..."}</span>
+              <Share2 className="w-4 h-4 text-white/20 group-hover:text-destructive transition-colors" />
             </div>
           </div>
           <div className="flex gap-2">
