@@ -1,29 +1,31 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 285 12% 12%;
+    --background: 235 50% 8%;
     --foreground: 0 0% 98%;
-    --card: 285 12% 15%;
+    --card: 235 30% 12%;
     --card-foreground: 0 0% 98%;
-    --popover: 285 12% 15%;
+    --popover: 235 30% 12%;
     --popover-foreground: 0 0% 98%;
-    --primary: 265 79% 50%;
+    /* Team Color #171b49 -> HSL 235 52% 19% */
+    --primary: 235 52% 19%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 285 12% 20%;
+    --secondary: 235 30% 15%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 285 12% 20%;
-    --muted-foreground: 285 5% 70%;
-    --accent: 224 100% 65%;
+    --muted: 235 20% 15%;
+    --muted-foreground: 235 5% 70%;
+    --accent: 217 91% 60%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 98%;
-    --border: 285 12% 25%;
-    --input: 285 12% 25%;
-    --ring: 265 79% 50%;
-    --radius: 0.75rem;
+    --border: 235 20% 20%;
+    --input: 235 20% 20%;
+    --ring: 235 52% 19%;
+    --radius: 1rem;
 
     /* Custom status colors */
     --status-ready: 142 71% 45%;

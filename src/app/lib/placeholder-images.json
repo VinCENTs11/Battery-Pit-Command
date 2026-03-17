@@ -1,0 +1,11 @@
+
+{
+  "placeholderImages": [
+    {
+      "id": "team-logo",
+      "description": "Spartatroniks 3512 Team Logo",
+      "imageUrl": "https://picsum.photos/seed/3512/400/400",
+      "imageHint": "Spartatroniks Robotics Logo"
+    }
+  ]
+}

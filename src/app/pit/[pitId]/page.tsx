@@ -102,12 +102,10 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
     if (!batteries) return [];
     const available = batteries.filter(b => b.status === 'READY');
     
-    // 1. Locked batteries first
     const locked = available.filter(b => b.isLockedForMatch).sort((a, b) => 
       (new Date(a.lockedAt || 0).getTime()) - (new Date(b.lockedAt || 0).getTime())
     );
 
-    // 2. Others sorted by resistance then last used
     const others = available.filter(b => !b.isLockedForMatch).sort((a, b) => {
       if (a.internalResistance !== b.internalResistance) {
         return a.internalResistance - b.internalResistance;
@@ -201,7 +199,7 @@ export default function PitDashboard({ params }: { params: Promise<{ pitId: stri
                 </span>
                 <Share2 className="w-3 h-3 text-muted-foreground group-hover:text-primary transition-colors" />
               </div>
-              <span className="text-[10px] font-black text-accent tracking-[0.4em] uppercase">R C U L</span>
+              <span className="text-[10px] font-black text-accent tracking-[0.4em] uppercase">READY CHARGING USED LOW</span>
             </div>
           </div>
           <div className="flex gap-2">

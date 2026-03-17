@@ -3,14 +3,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuth, useFirestore, useUser } from "@/firebase";
 import { signInAnonymously } from "firebase/auth";
 import { collection, query, where, getDocs, doc, updateDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import { Loader2, Plus, LogIn, Battery as BatteryIcon } from "lucide-react";
+import { Loader2, Plus, LogIn } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function EntryPage() {
   const router = useRouter();
@@ -20,6 +22,8 @@ export default function EntryPage() {
   const { user, isUserLoading } = useUser();
   const [accessCode, setAccessCode] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const teamLogo = PlaceHolderImages.find(img => img.id === 'team-logo');
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -46,21 +50,16 @@ export default function EntryPage() {
         const pitId = pitDoc.id;
         const pitData = pitDoc.data();
         
-        // Ensure user is in the members map to satisfy subcollection rules
-        if (!pitData.members || !pitData.members[user.uid]) {
-          await updateDoc(doc(db, "pits", pitId), {
-            [`members.${user.uid}`]: true,
-            updatedAt: serverTimestamp(),
-            // Explicitly include accessCode to satisfy security rule equality check
-            accessCode: pitData.accessCode 
-          });
-        }
+        await updateDoc(doc(db, "pits", pitId), {
+          [`members.${user.uid}`]: true,
+          updatedAt: serverTimestamp(),
+          accessCode: pitData.accessCode 
+        });
         
         toast({ title: "Connected", description: "Joining pit server..." });
         router.push(`/pit/${pitId}`);
       }
     } catch (err) {
-      console.error("Join error:", err);
       toast({ 
         variant: "destructive", 
         title: "Access Denied", 
@@ -91,7 +90,6 @@ export default function EntryPage() {
       toast({ title: "Pit Created", description: `Your access code is: ${generatedCode}` });
       router.push(`/pit/${pitId}`);
     } catch (err) {
-      console.error("Creation error:", err);
       toast({ 
         variant: "destructive", 
         title: "Creation Failed", 
@@ -109,49 +107,57 @@ export default function EntryPage() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-background to-card/20">
-      <div className="flex flex-col items-center gap-4 mb-12 text-center">
-        <div className="p-4 rounded-3xl bg-primary shadow-2xl shadow-primary/20">
-          <BatteryIcon className="w-12 h-12 text-white" />
-        </div>
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-background to-primary/10">
+      <div className="flex flex-col items-center gap-6 mb-12 text-center">
+        {teamLogo && (
+          <div className="relative w-48 h-48 rounded-[3rem] overflow-hidden shadow-2xl border-4 border-primary/20 bg-white">
+            <Image 
+              src={teamLogo.imageUrl} 
+              alt={teamLogo.description} 
+              fill 
+              className="object-contain p-4"
+              data-ai-hint={teamLogo.imageHint}
+            />
+          </div>
+        )}
         <div>
-          <h1 className="text-4xl font-black tracking-tighter">SPARTATRONIKS</h1>
-          <p className="text-primary font-black tracking-widest text-xl">3512</p>
+          <h1 className="text-5xl font-black tracking-tighter text-white">SPARTATRONIKS</h1>
+          <p className="text-primary-foreground bg-primary px-4 py-1 inline-block rounded-full font-black tracking-[0.2em] text-2xl mt-2">
+            3512
+          </p>
         </div>
-        <p className="text-muted-foreground font-medium max-w-xs mt-2">
+        <p className="text-muted-foreground font-medium max-w-xs mt-2 uppercase tracking-widest text-[10px]">
           Collaborative battery management for robotics teams.
         </p>
       </div>
 
       <div className="w-full max-w-sm space-y-4">
-        <Card className="border-none shadow-xl bg-card/50 backdrop-blur-sm">
+        <Card className="border-none shadow-2xl bg-card/80 backdrop-blur-md">
           <CardHeader>
-            <CardTitle className="text-xl font-bold">Join a Pit</CardTitle>
-            <CardDescription>Enter the access code shared by your team.</CardDescription>
+            <CardTitle className="text-xl font-black uppercase tracking-tight">Join a Pit</CardTitle>
+            <CardDescription className="text-[10px] font-black uppercase tracking-widest opacity-60">Enter the access code</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Input 
               placeholder="e.g. AB1234" 
-              className="text-center text-2xl font-black tracking-widest uppercase h-14"
+              className="text-center text-2xl font-black tracking-widest uppercase h-14 bg-background/50 border-white/5"
               value={accessCode}
               onChange={(e) => setAccessCode(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
             />
-            <Button className="w-full h-12 text-lg font-bold" onClick={handleJoin} disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : <LogIn className="mr-2" />}
-              Join Server
+            <Button className="w-full h-14 text-lg font-black uppercase tracking-widest rounded-2xl shadow-lg shadow-primary/20" onClick={handleJoin} disabled={loading}>
+              {loading ? <Loader2 className="animate-spin" /> : "Join Server"}
             </Button>
           </CardContent>
         </Card>
 
         <div className="flex items-center gap-4 px-2">
           <div className="h-px flex-1 bg-white/10" />
-          <span className="text-[10px] font-black text-white/30 tracking-widest uppercase">OR START NEW</span>
+          <span className="text-[10px] font-black text-white/20 tracking-[0.3em] uppercase">Initialize</span>
           <div className="h-px flex-1 bg-white/10" />
         </div>
 
-        <Button variant="outline" className="w-full h-12 border-primary/20 hover:bg-primary/5" onClick={handleCreate} disabled={loading}>
-          <Plus className="mr-2" />
+        <Button variant="outline" className="w-full h-14 border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary-foreground font-black uppercase tracking-widest rounded-2xl" onClick={handleCreate} disabled={loading}>
           Create New Pit
         </Button>
       </div>
