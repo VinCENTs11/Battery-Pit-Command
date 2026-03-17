@@ -1,101 +1,128 @@
 "use client";
 
-import { useBatteries } from "@/hooks/use-batteries";
-import { BatteryCard } from "@/components/battery-card";
-import { RecommendationView } from "@/components/recommendation-view";
-import { QrCode, PlusCircle, Settings, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useAuth, useFirestore, useUser } from "@/firebase";
+import { signInAnonymously } from "firebase/auth";
+import { collection, query, where, getDocs, doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { Loader2, Plus, LogIn, Battery as BatteryIcon } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
-export default function Home() {
-  const { batteries, loading } = useBatteries();
+export default function EntryPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const auth = useAuth();
+  const db = useFirestore();
+  const { user, isUserLoading } = useUser();
+  const [accessCode, setAccessCode] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const stats = {
-    READY: batteries.filter(b => b.status === 'READY').length,
-    CHARGING: batteries.filter(b => b.status === 'CHARGING').length,
-    USED: batteries.filter(b => b.status === 'USED').length,
-    COOLING: batteries.filter(b => b.status === 'COOLING').length,
-  };
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      signInAnonymously(auth);
+    }
+  }, [user, isUserLoading, auth]);
+
+  async function handleJoin() {
+    if (!accessCode.trim()) return;
+    setLoading(true);
+    try {
+      const q = query(collection(db, "pits"), where("accessCode", "==", accessCode.trim().toUpperCase()));
+      const snap = await getDocs(q);
+      
+      if (snap.empty) {
+        toast({ variant: "destructive", title: "Pit Not Found", description: "Check your access code and try again." });
+      } else {
+        const pitId = snap.docs[0].id;
+        // In a real app, we'd add the user to the members map here via a Server Action or Cloud Function
+        // For this MVP, we'll navigate and assume the rules are handled by the 'pitMembers' map on batteries
+        router.push(`/pit/${pitId}`);
+      }
+    } catch (err) {
+      toast({ variant: "destructive", title: "Error", description: "Could not join pit." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreate() {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const pitId = Math.random().toString(36).substring(2, 9);
+      const generatedCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      
+      await setDoc(doc(db, "pits", pitId), {
+        id: pitId,
+        name: "My Robotics Pit",
+        accessCode: generatedCode,
+        ownerId: user.uid,
+        members: { [user.uid]: true },
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      toast({ title: "Pit Created", description: `Your access code is: ${generatedCode}` });
+      router.push(`/pit/${pitId}`);
+    } catch (err) {
+      toast({ variant: "destructive", title: "Creation Failed", description: "Please try again." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (isUserLoading) return (
+    <div className="h-screen flex items-center justify-center">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+    </div>
+  );
 
   return (
-    <div className="flex flex-col min-h-screen pb-20">
-      {/* Header */}
-      <header className="px-6 pt-10 pb-6 flex flex-col gap-1">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-black font-headline tracking-tighter text-white">
-            PIT COMMAND
-          </h1>
-          <Link href="/admin">
-            <Button variant="ghost" size="icon" className="text-white/60 hover:text-white hover:bg-white/10">
-              <Settings className="w-6 h-6" />
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-background to-card/20">
+      <div className="flex flex-col items-center gap-4 mb-12">
+        <div className="p-4 rounded-3xl bg-primary shadow-2xl shadow-primary/20">
+          <BatteryIcon className="w-12 h-12 text-white" />
+        </div>
+        <h1 className="text-4xl font-black tracking-tighter">PIT COMMAND</h1>
+        <p className="text-muted-foreground font-medium text-center max-w-xs">
+          Collaborative battery management for robotics teams.
+        </p>
+      </div>
+
+      <div className="w-full max-w-sm space-y-4">
+        <Card className="border-none shadow-xl bg-card/50 backdrop-blur-sm">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold">Join a Pit</CardTitle>
+            <CardDescription>Enter the access code shared by your team.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Input 
+              placeholder="e.g. AB1234" 
+              className="text-center text-2xl font-black tracking-widest uppercase h-14"
+              value={accessCode}
+              onChange={(e) => setAccessCode(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleJoin()}
+            />
+            <Button className="w-full h-12 text-lg font-bold" onClick={handleJoin} disabled={loading}>
+              {loading ? <Loader2 className="animate-spin" /> : <LogIn className="mr-2" />}
+              Join Server
             </Button>
-          </Link>
-        </div>
-        <p className="text-muted-foreground text-sm font-medium">Robotics Battery Management</p>
-      </header>
+          </CardContent>
+        </Card>
 
-      {/* Stats Bar */}
-      <section className="px-6 mb-8">
-        <div className="grid grid-cols-4 gap-2">
-          {Object.entries(stats).map(([status, count]) => (
-            <div key={status} className="flex flex-col items-center bg-white/5 p-2 rounded-xl border border-white/5">
-              <span className="text-xs font-bold text-muted-foreground mb-1">{status.charAt(0)}</span>
-              <span className={`text-lg font-black ${
-                status === 'READY' ? 'text-status-ready' : 
-                status === 'CHARGING' ? 'text-status-charging' : 
-                status === 'USED' ? 'text-status-used' : 'text-status-cooling'
-              }`}>
-                {count}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Smart Rec */}
-      <section className="px-6 mb-8">
-        <RecommendationView batteries={batteries} />
-      </section>
-
-      {/* Battery List */}
-      <main className="px-6 flex-1">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold tracking-tight text-white/90">Inventory</h2>
-          <span className="text-xs text-muted-foreground font-medium">{batteries.length} Total</span>
+        <div className="flex items-center gap-4 px-2">
+          <div className="h-px flex-1 bg-white/10" />
+          <span className="text-[10px] font-black text-white/30 tracking-widest uppercase">OR START NEW</span>
+          <div className="h-px flex-1 bg-white/10" />
         </div>
 
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-4 text-muted-foreground">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            <p className="text-sm">Synchronizing data...</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {batteries.map(battery => (
-              <BatteryCard key={battery.id} battery={battery} />
-            ))}
-            {batteries.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-20 text-center gap-4 border-2 border-dashed border-white/10 rounded-2xl">
-                <PlusCircle className="w-10 h-10 text-white/20" />
-                <div className="space-y-1">
-                  <p className="text-white font-medium">No batteries found</p>
-                  <Link href="/admin">
-                    <Button variant="link" className="text-primary p-0 h-auto">Setup in Admin</Button>
-                  </Link>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* Quick Action FAB */}
-      <div className="fixed bottom-8 right-6 z-50 flex flex-col gap-4">
-        <Link href="/scan">
-          <Button size="icon" className="w-14 h-14 rounded-2xl shadow-2xl bg-accent hover:bg-accent/90 action-button-active">
-            <QrCode className="w-7 h-7 text-white" />
-          </Button>
-        </Link>
+        <Button variant="outline" className="w-full h-12 border-primary/20 hover:bg-primary/5" onClick={handleCreate} disabled={loading}>
+          <Plus className="mr-2" />
+          Create My Own Pit
+        </Button>
       </div>
     </div>
   );

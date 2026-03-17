@@ -7,12 +7,12 @@ import { Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
-export function RecommendationView({ batteries }: { batteries: Battery[] }) {
+export function RecommendationView({ batteries, pitId }: { batteries: Battery[], pitId: string }) {
   const [recommendation, setRecommendation] = useState<RecommendBestBatteryOutput | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function getRecommendation() {
-    if (batteries.length === 0) return;
+    if (!batteries || batteries.length === 0) return;
     setLoading(true);
     try {
       const result = await recommendBestBattery({ batteries });
@@ -28,26 +28,26 @@ export function RecommendationView({ batteries }: { batteries: Battery[] }) {
     getRecommendation();
   }, [batteries.length]);
 
-  if (batteries.length === 0) return null;
+  if (!batteries || batteries.length === 0) return null;
 
   return (
-    <Card className="border-primary/30 bg-primary/5 overflow-hidden">
+    <Card className="border-primary/30 bg-primary/5 overflow-hidden shadow-lg backdrop-blur-md">
       <CardContent className="p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-primary/20 rounded-full">
               <Sparkles className="w-4 h-4 text-primary" />
             </div>
-            <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Best Match Battery</h3>
+            <h3 className="text-[10px] font-black uppercase tracking-widest text-primary">Best Match Choice</h3>
           </div>
           <Button 
             variant="ghost" 
             size="sm" 
             onClick={getRecommendation}
             disabled={loading}
-            className="h-8 text-xs text-primary hover:bg-primary/10"
+            className="h-8 text-[10px] font-black uppercase tracking-widest text-primary hover:bg-primary/10"
           >
-            {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Refresh"}
+            {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Recalculate"}
           </Button>
         </div>
 
@@ -63,18 +63,18 @@ export function RecommendationView({ batteries }: { batteries: Battery[] }) {
           <div className="flex items-center justify-between gap-4">
             <div className="flex-1">
               <div className="text-2xl font-black text-white">{recommendation.id}</div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-1 italic">
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1 italic font-medium">
                 "{recommendation.reason}"
               </p>
             </div>
-            <Link href={`/battery/${recommendation.id}`}>
-              <Button size="icon" className="rounded-full bg-primary hover:bg-primary/90">
-                <ArrowRight className="w-5 h-5" />
+            <Link href={`/pit/${pitId}/battery/${recommendation.id}`}>
+              <Button size="icon" className="rounded-2xl w-12 h-12 bg-primary hover:bg-primary/90 shadow-xl shadow-primary/20">
+                <ArrowRight className="w-6 h-6" />
               </Button>
             </Link>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground italic">No batteries ready for next match.</p>
+          <p className="text-[10px] text-muted-foreground italic font-black uppercase tracking-widest py-2">No batteries ready for competition.</p>
         )}
       </CardContent>
     </Card>
